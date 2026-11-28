@@ -52,6 +52,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(scopePath)) return;
 
   // 페이지 이동 요청(?game=...&level=...&seed=... 포함): 네트워크 우선 + 오프라인 시 index.html 캐시 반환
   if (request.mode === 'navigate') {

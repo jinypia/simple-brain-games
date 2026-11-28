@@ -222,7 +222,9 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
 
   const indexHtml = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
   for (const requiredMeta of [
+    'rel="canonical"',
     'og:type',
+    'og:url',
     'og:title',
     'og:description',
     'og:image',
@@ -230,9 +232,12 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     'ko_KR',
     'twitter:card',
     'summary_large_image',
-    './assets/og-image.png',
+    'https://jinypia.github.io/senior-brain-games/',
+    'https://jinypia.github.io/senior-brain-games/assets/og-image.png',
     './assets/favicon.svg',
     './manifest.webmanifest',
+    './css/styles.css',
+    './js/app.js',
     '로그인·서버 저장 없이 내 기기에만 안전하게 기록됩니다',
   ]) {
     assert.ok(indexHtml.includes(requiredMeta), `index.html 필수 메타/문구 누락: ${requiredMeta}`);
