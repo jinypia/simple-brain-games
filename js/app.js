@@ -267,9 +267,25 @@ function initHeaderControls() {
   }
 }
 
+function registerServiceWorker() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const isSecure =
+    window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1';
+  if (!isSecure) return;
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      // 일부 인앱 브라우저에서 Service Worker 미지원 시 조용히 무시
+    });
+  });
+}
+
 function boot() {
   applySettingsToDom();
   initHeaderControls();
+  registerServiceWorker();
 
   const params = new URLSearchParams(window.location.search);
   const gameParam = params.get('game');

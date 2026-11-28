@@ -14,6 +14,8 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.svg': 'image/svg+xml; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -44,9 +46,15 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Block serving server code or hidden files
+  // Block serving server code, dev scripts, tests, build output or hidden files
   const baseName = path.basename(filePath);
-  if (baseName.startsWith('.') || safePath === '/server.js' || safePath.startsWith('/tests/')) {
+  if (
+    baseName.startsWith('.') ||
+    safePath === '/server.js' ||
+    safePath.startsWith('/tests/') ||
+    safePath.startsWith('/scripts/') ||
+    safePath.startsWith('/dist/')
+  ) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Not Found');
     return;

@@ -1255,6 +1255,14 @@ button:disabled {
   color: var(--ink-secondary);
 }
 
+.footer-trust {
+  margin: 0;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
 .footer-note {
   margin: 0;
   text-align: center;

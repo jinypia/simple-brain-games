@@ -1,0 +1,31 @@
+{
+  "name": "반짝 두뇌 놀이터",
+  "short_name": "두뇌놀이터",
+  "description": "로그인 없이 1초 시작! 큰글씨 쉬운 스도쿠, 화투 그림 짝맞추기, 속담·사자성어 퀴즈를 무료로 즐기는 생활 여가용 두뇌 놀이",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFFDF7",
+  "theme_color": "#1B6B4A",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

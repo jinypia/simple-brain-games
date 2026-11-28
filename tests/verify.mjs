@@ -25,6 +25,15 @@ function pass(label) {
   console.log(`  [PASS] ${label}`);
 }
 
+function readPngDimensions(filePath) {
+  const buf = fs.readFileSync(filePath);
+  const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.ok(buf.length > 24 && buf.subarray(0, 8).equals(pngSig), `유효한 PNG가 아닙니다: ${filePath}`);
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  return { width, height, bytes: buf.length };
+}
+
 console.log('=== 1. 시드 PRNG 결정론적 동일성 검증 ===');
 {
   const r1 = createRng('20261128');
@@ -54,18 +63,15 @@ console.log('\n=== 2. 스도쿠 전 난이도·시드 무결성 및 유일해 �
       const genA = generateSudokuPuzzle(level, seed);
       const genB = generateSudokuPuzzle(level, seed);
 
-      // 결정론성
       assert.deepEqual(genA.puzzle, genB.puzzle, `스도쿠 ${level} 시드 ${seed} 퍼즐 불일치`);
       assert.deepEqual(genA.solution, genB.solution, `스도쿠 ${level} 시드 ${seed} 해답 불일치`);
 
-      // 해답 행/열/박스 유효성
       assert.equal(
         isValidSolution(genA.solution, cfg.size, cfg.boxRows, cfg.boxCols),
         true,
         `스도쿠 ${level} 시드 ${seed} 해답이 유효하지 않습니다`
       );
 
-      // 고정 숫자 일치 및 빈칸 수 검증
       let blanks = 0;
       for (let r = 0; r < cfg.size; r += 1) {
         for (let c = 0; c < cfg.size; c += 1) {
@@ -83,7 +89,6 @@ console.log('\n=== 2. 스도쿠 전 난이도·시드 무결성 및 유일해 �
       }
       assert.ok(blanks > 0, `스도쿠 ${level} 시드 ${seed}에 빈칸이 없습니다`);
 
-      // 유일해 검증
       const solCount = countSolutions(genA.puzzle, cfg.size, cfg.boxRows, cfg.boxCols, 2);
       assert.equal(
         solCount,
@@ -143,14 +148,8 @@ console.log('\n=== 4. 속담·사자성어 데이터 무결성 및 시드 추출
   for (const item of PROVERB_DATA) {
     assert.ok(item.id && !seenIds.has(item.id), `중복 문항 ID: ${item.id}`);
     seenIds.add(item.id);
-    assert.ok(
-      item.type === 'proverb' || item.type === 'idiom',
-      `유효하지 않은 타입: ${item.id}`
-    );
-    assert.ok(
-      item.questionWithBlank.includes('____'),
-      `빈칸(____) 누락: ${item.id}`
-    );
+    assert.ok(item.type === 'proverb' || item.type === 'idiom', `유효하지 않은 타입: ${item.id}`);
+    assert.ok(item.questionWithBlank.includes('____'), `빈칸(____) 누락: ${item.id}`);
     assert.ok(!seenQuestions.has(item.questionWithBlank), `중복 문제: ${item.id}`);
     seenQuestions.add(item.questionWithBlank);
 
@@ -185,12 +184,114 @@ console.log('\n=== 4. 속담·사자성어 데이터 무결성 및 시드 추출
     assert.equal(uniqueRoundIds.size, 10, `모드 ${mode} 라운드 내 중복 문항`);
   }
 
-  pass(`속담 ${proverbs.length}문항 + 사자성어 ${idioms.length}문항 (총 ${PROVERB_DATA.length}문항) 무결성 및 시드 추출 통과`);
+  pass(
+    `속담 ${proverbs.length}문항 + 사자성어 ${idioms.length}문항 (총 ${PROVERB_DATA.length}문항) 무결성 및 시드 추출 통과`
+  );
 }
 
-console.log('\n=== 5. 전체 프로젝트 금기어 0건 검사 ===');
+console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===');
 {
-  // 리터럴 문자열을 코드에 남기지 않도록 유니코드 코드포인트로 조합
+  const ogDim = readPngDimensions(path.join(projectRoot, 'assets/og-image.png'));
+  assert.equal(ogDim.width, 1200, 'og-image.png 너비는 1200px이어야 합니다');
+  assert.equal(ogDim.height, 630, 'og-image.png 높이는 630px이어야 합니다');
+
+  const icon192 = readPngDimensions(path.join(projectRoot, 'assets/icon-192.png'));
+  assert.equal(icon192.width, 192);
+  assert.equal(icon192.height, 192);
+
+  const icon512 = readPngDimensions(path.join(projectRoot, 'assets/icon-512.png'));
+  assert.equal(icon512.width, 512);
+  assert.equal(icon512.height, 512);
+
+  const favSvg = fs.readFileSync(path.join(projectRoot, 'assets/favicon.svg'), 'utf8');
+  assert.ok(favSvg.includes('<svg') && favSvg.includes('</svg>'), 'favicon.svg 형식 확인');
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(projectRoot, 'manifest.webmanifest'), 'utf8')
+  );
+  assert.equal(manifest.name, '반짝 두뇌 놀이터');
+  assert.equal(manifest.short_name, '두뇌놀이터');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.background_color, '#FFFDF7');
+  assert.equal(manifest.theme_color, '#1B6B4A');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  for (const icon of manifest.icons) {
+    const rel = icon.src.replace(/^\.\//, '');
+    assert.ok(fs.existsSync(path.join(projectRoot, rel)), `manifest 아이콘 파일 누락: ${icon.src}`);
+  }
+
+  const indexHtml = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
+  for (const requiredMeta of [
+    'og:type',
+    'og:title',
+    'og:description',
+    'og:image',
+    'og:locale',
+    'ko_KR',
+    'twitter:card',
+    'summary_large_image',
+    './assets/og-image.png',
+    './assets/favicon.svg',
+    './manifest.webmanifest',
+    '로그인·서버 저장 없이 내 기기에만 안전하게 기록됩니다',
+  ]) {
+    assert.ok(indexHtml.includes(requiredMeta), `index.html 필수 메타/문구 누락: ${requiredMeta}`);
+  }
+
+  const swSrc = fs.readFileSync(path.join(projectRoot, 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes('CACHE_NAME'), 'sw.js 캐시 버전 키 누락');
+  const precacheMatches = [...swSrc.matchAll(/'(\.\/[^']+)'/g)].map((m) => m[1]);
+  assert.ok(precacheMatches.length >= 15, 'sw.js 프리캐시 목록 부족');
+  for (const entry of precacheMatches) {
+    if (entry === './') continue;
+    const rel = entry.replace(/^\.\//, '');
+    assert.ok(fs.existsSync(path.join(projectRoot, rel)), `sw.js 프리캐시 대상 파일 없음: ${entry}`);
+  }
+
+  for (const deployFile of [
+    '_headers',
+    'robots.txt',
+    'sitemap.xml',
+    'DEPLOY.md',
+    'scripts/build-static.mjs',
+    '.github/workflows/deploy-pages.yml',
+  ]) {
+    assert.ok(fs.existsSync(path.join(projectRoot, deployFile)), `배포 설정 파일 누락: ${deployFile}`);
+  }
+
+  const distDir = path.join(projectRoot, 'dist');
+  if (fs.existsSync(distDir)) {
+    for (const mustHave of [
+      'index.html',
+      'manifest.webmanifest',
+      'sw.js',
+      '_headers',
+      'robots.txt',
+      'sitemap.xml',
+      '.nojekyll',
+      'assets/og-image.png',
+      'assets/favicon.svg',
+      'assets/icon-192.png',
+      'assets/icon-512.png',
+      'css/styles.css',
+      'js/app.js',
+    ]) {
+      assert.ok(fs.existsSync(path.join(distDir, mustHave)), `dist/ 필수 파일 누락: ${mustHave}`);
+    }
+    for (const mustExclude of ['server.js', 'tests', 'scripts', 'README.md', 'DEPLOY.md', 'package.json']) {
+      assert.equal(
+        fs.existsSync(path.join(distDir, mustExclude)),
+        false,
+        `dist/에 개발 파일이 포함되면 안 됩니다: ${mustExclude}`
+      );
+    }
+  }
+
+  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW 프리캐시·배포 설정 무결성 통과');
+}
+
+console.log('\n=== 6. 전체 프로젝트 금기어 0건 검사 ===');
+{
   const blockedWords = [
     String.fromCharCode(0xce58, 0xb9e4),
     String.fromCharCode(0xc778, 0xc9c0, 0xc7a5, 0xc560),
@@ -199,7 +300,21 @@ console.log('\n=== 5. 전체 프로젝트 금기어 0건 검사 ===');
     String.fromCharCode(0xc608, 0xbc29),
   ];
 
-  const textExts = new Set(['.html', '.css', '.js', '.mjs', '.json', '.md', '.txt', '.svg']);
+  const textExts = new Set([
+    '.html',
+    '.css',
+    '.js',
+    '.mjs',
+    '.json',
+    '.webmanifest',
+    '.md',
+    '.txt',
+    '.svg',
+    '.xml',
+    '.yml',
+    '.yaml',
+  ]);
+  const textNames = new Set(['_headers']);
   const hits = [];
 
   function walk(dir) {
@@ -208,7 +323,10 @@ console.log('\n=== 5. 전체 프로젝트 금기어 0건 검사 ===');
       const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         walk(fullPath);
-      } else if (textExts.has(path.extname(entry.name).toLowerCase())) {
+      } else if (
+        textNames.has(entry.name) ||
+        textExts.has(path.extname(entry.name).toLowerCase())
+      ) {
         const content = fs.readFileSync(fullPath, 'utf8');
         for (const word of blockedWords) {
           if (content.includes(word)) {
@@ -221,7 +339,7 @@ console.log('\n=== 5. 전체 프로젝트 금기어 0건 검사 ===');
 
   walk(projectRoot);
   assert.equal(hits.length, 0, `금기어 발견:\n${hits.join('\n')}`);
-  pass('전체 프로젝트 텍스트 파일 금기어 0건 확인');
+  pass('전체 프로젝트(배포 설정·dist 포함) 금기어 0건 확인');
 }
 
 console.log(`\n✅ 모든 자동 검증 통과! (총 ${passedChecks}개 검증 묶음 통과)`);

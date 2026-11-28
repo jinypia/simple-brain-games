@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# 배포 도메인 확정 시 아래 Sitemap 주소를 실제 도메인으로 갱신해 주세요.
+Sitemap: ./sitemap.xml
