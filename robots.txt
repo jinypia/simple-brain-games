@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://jinypia.github.io/senior-brain-games/sitemap.xml
+Sitemap: https://jinypia.github.io/simple-brain-games/sitemap.xml

@@ -1,8 +1,8 @@
 /**
  * 반짝 두뇌 놀이터 경량 Service Worker (오프라인 3종 게임 완전 지원)
- * 루트(/) 및 서브패스(/senior-brain-games/) 모두 동작하도록 상대 경로로 구성합니다.
+ * 루트(/) 및 서브패스(/simple-brain-games/) 모두 동작하도록 상대 경로로 구성합니다.
  */
-const CACHE_NAME = 'banjjak-brain-v1';
+const CACHE_NAME = 'simple-brain-games-v2';
 
 const PRECACHE_ASSETS = [
   './',

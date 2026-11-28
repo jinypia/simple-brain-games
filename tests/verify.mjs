@@ -209,6 +209,9 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
   const manifest = JSON.parse(
     fs.readFileSync(path.join(projectRoot, 'manifest.webmanifest'), 'utf8')
   );
+  assert.equal(manifest.id, './');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
   assert.equal(manifest.name, '반짝 두뇌 놀이터');
   assert.equal(manifest.short_name, '두뇌놀이터');
   assert.equal(manifest.display, 'standalone');
@@ -219,6 +222,10 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     const rel = icon.src.replace(/^\.\//, '');
     assert.ok(fs.existsSync(path.join(projectRoot, rel)), `manifest 아이콘 파일 누락: ${icon.src}`);
   }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+  assert.equal(pkg.name, 'simple-brain-games');
+  assert.equal(pkg.homepage, 'https://jinypia.github.io/simple-brain-games/');
 
   const indexHtml = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
   for (const requiredMeta of [
@@ -232,8 +239,8 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     'ko_KR',
     'twitter:card',
     'summary_large_image',
-    'https://jinypia.github.io/senior-brain-games/',
-    'https://jinypia.github.io/senior-brain-games/assets/og-image.png',
+    'https://jinypia.github.io/simple-brain-games/',
+    'https://jinypia.github.io/simple-brain-games/assets/og-image.png',
     './assets/favicon.svg',
     './manifest.webmanifest',
     './css/styles.css',
@@ -243,8 +250,20 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     assert.ok(indexHtml.includes(requiredMeta), `index.html 필수 메타/문구 누락: ${requiredMeta}`);
   }
 
+  const sitemapXml = fs.readFileSync(path.join(projectRoot, 'sitemap.xml'), 'utf8');
+  assert.ok(
+    sitemapXml.includes('https://jinypia.github.io/simple-brain-games/'),
+    'sitemap.xml 배포 URL 불일치'
+  );
+  const robotsTxt = fs.readFileSync(path.join(projectRoot, 'robots.txt'), 'utf8');
+  assert.ok(
+    robotsTxt.includes('https://jinypia.github.io/simple-brain-games/sitemap.xml'),
+    'robots.txt Sitemap URL 불일치'
+  );
+
   const swSrc = fs.readFileSync(path.join(projectRoot, 'sw.js'), 'utf8');
   assert.ok(swSrc.includes('CACHE_NAME'), 'sw.js 캐시 버전 키 누락');
+  assert.ok(swSrc.includes('simple-brain-games-v2'), 'sw.js 캐시 버전명 확인');
   const precacheMatches = [...swSrc.matchAll(/'(\.\/[^']+)'/g)].map((m) => m[1]);
   assert.ok(precacheMatches.length >= 15, 'sw.js 프리캐시 목록 부족');
   for (const entry of precacheMatches) {
@@ -295,7 +314,7 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
   pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW 프리캐시·배포 설정 무결성 통과');
 }
 
-console.log('\n=== 6. 전체 프로젝트 금기어 0건 검사 ===');
+console.log('\n=== 6. 전체 프로젝트 금기어 및 구 프로젝트명 잔여 0건 검사 ===');
 {
   const blockedWords = [
     String.fromCharCode(0xce58, 0xb9e4),
@@ -304,6 +323,7 @@ console.log('\n=== 6. 전체 프로젝트 금기어 0건 검사 ===');
     String.fromCharCode(0xce58, 0xb8cc),
     String.fromCharCode(0xc608, 0xbc29),
   ];
+  const legacySlug = `${String.fromCharCode(115, 101, 110, 105, 111, 114)}-brain-games`;
 
   const textExts = new Set([
     '.html',
@@ -321,6 +341,7 @@ console.log('\n=== 6. 전체 프로젝트 금기어 0건 검사 ===');
   ]);
   const textNames = new Set(['_headers']);
   const hits = [];
+  const legacyHits = [];
 
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -338,13 +359,17 @@ console.log('\n=== 6. 전체 프로젝트 금기어 0건 검사 ===');
             hits.push(`${path.relative(projectRoot, fullPath)} -> ${word}`);
           }
         }
+        if (content.toLowerCase().includes(legacySlug)) {
+          legacyHits.push(`${path.relative(projectRoot, fullPath)} -> ${legacySlug}`);
+        }
       }
     }
   }
 
   walk(projectRoot);
   assert.equal(hits.length, 0, `금기어 발견:\n${hits.join('\n')}`);
-  pass('전체 프로젝트(배포 설정·dist 포함) 금기어 0건 확인');
+  assert.equal(legacyHits.length, 0, `구 프로젝트명 잔여 발견:\n${legacyHits.join('\n')}`);
+  pass('전체 프로젝트(배포 설정·dist 포함) 금기어 0건 및 구 프로젝트명 잔여 0건 확인');
 }
 
 console.log(`\n✅ 모든 자동 검증 통과! (총 ${passedChecks}개 검증 묶음 통과)`);

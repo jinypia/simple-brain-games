@@ -1,7 +1,12 @@
 {
-  "name": "senior-brain-games",
+  "name": "simple-brain-games",
   "version": "1.0.0",
-  "description": "반짝 두뇌 놀이터 — 어르신을 위한 무료 정적 두뇌 놀이 웹앱 프로토타입 3종",
+  "description": "반짝 두뇌 놀이터 — 누구나 무료로 즐기는 큰글씨 정적 두뇌 놀이 웹앱 3종",
+  "homepage": "https://jinypia.github.io/simple-brain-games/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jinypia/simple-brain-games.git"
+  },
   "private": true,
   "type": "module",
   "scripts": {

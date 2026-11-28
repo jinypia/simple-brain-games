@@ -1,6 +1,6 @@
-# 반짝 두뇌 놀이터 (Senior Brain Games)
+# 반짝 두뇌 놀이터 (Simple Brain Games)
 
-어르신도 로그인·설치 없이 1초 만에 바로 즐길 수 있는 **무료 정적 두뇌 놀이 웹앱(PWA) 3종**입니다.  
+누구나 쉽고 편하게 로그인·설치 없이 1초 만에 바로 즐길 수 있는 **무료 정적 두뇌 놀이 웹앱(PWA) 3종**입니다.  
 외부 CDN, 유료 API, 서버 DB 없이 순수 HTML5 + CSS3 + Vanilla ES Modules만으로 구성되어 Cloudflare Pages, GitHub Pages 등 정적 호스팅에 비용 0원으로 즉시 배포할 수 있습니다.
 
 ## 주요 특징
@@ -9,7 +9,7 @@
   - 외부 폰트·이미지·오디오·라이브러리 의존성 0개
   - `manifest.webmanifest` + 경량 Service Worker(`sw.js`)로 홈화면 앱 설치 및 오프라인 3종 플레이 지원
   - 고화질 Open Graph 공유 이미지(`assets/og-image.png`, 1200×630) 및 앱 아이콘(`assets/favicon.svg`, `icon-192.png`, `icon-512.png`) 포함
-- **시니어 친화 접근성**:
+- **누구나 편한 큰글씨·고대비 접근성**:
   - 기본 본문 `19px`, 상단 고정 헤더에서 **글자 크기 3단계 (`보통` / `크게` / `아주 크게`)** 및 **소리 (`켜기` / `끄기`)** 즉시 전환 (`localStorage` 영구 저장)
   - 모든 버튼·숫자패드·선택지 최소 터치 영역 `54px × 54px` 이상, 버튼 간격 `10px+`, 따뜻한 고대비 미색 팔레트 (`#FFFDF7` / `#1A1A1A`)
   - Web Audio API 자체 합성 부드러운 효과음
@@ -27,7 +27,7 @@
 ## 로컬 실행 · 검증 · 정적 빌드
 
 ```bash
-cd /Users/superarchi/projects/senior-brain-games
+cd /Users/superarchi/projects/simple-brain-games
 npm start         # 로컬 미리보기 서버 (http://localhost:8090)
 npm test          # 데이터 무결성 · 배포 자산 · 금기어 0건 자동 검증
 npm run build:static  # dist/ 정적 배포 패키지 생성
@@ -36,5 +36,6 @@ npm run build:static  # dist/ 정적 배포 패키지 생성
 ## 무료 공개 출시 (Cloudflare Pages / GitHub Pages)
 
 상세 배포 단계는 [DEPLOY.md](./DEPLOY.md)를 참고하세요.
+- **라이브 서비스 (GitHub Pages)**: https://jinypia.github.io/simple-brain-games/
 - **Cloudflare Pages**: `npm run build:static` 후 생성된 `dist/` 폴더를 그대로 업로드하거나 Git 연동(`Build command: npm run build:static`, `Output: dist`)
 - **GitHub Pages**: `.github/workflows/deploy-pages.yml` 포함 (`main` 브랜치 push 시 자동 검증 및 배포)
