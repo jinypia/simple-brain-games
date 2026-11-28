@@ -1,0 +1,14 @@
+{
+  "name": "senior-brain-games",
+  "version": "1.0.0",
+  "description": "반짝 두뇌 놀이터 — 어르신을 위한 무료 정적 두뇌 놀이 웹앱 프로토타입 3종",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/verify.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

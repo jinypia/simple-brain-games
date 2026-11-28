@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko" data-font-size="normal">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>반짝 두뇌 놀이터 — 오늘의 두뇌 놀이</title>
+    <meta
+      name="description"
+      content="로그인 없이 1초 만에 시작하는 무료 두뇌 놀이 웹앱. 큰글씨 쉬운 스도쿠, 화투 그림 짝맞추기, 속담·사자성어 빈칸 완성하기를 즐겨 보세요."
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-row-top">
+          <button type="button" id="brand-home-btn" class="brand-btn" aria-label="반짝 두뇌 놀이터 첫 화면으로 이동">
+            <span class="brand-badge" aria-hidden="true">☀️</span>
+            <span class="brand-text">반짝 두뇌 놀이터</span>
+          </button>
+
+          <button
+            type="button"
+            id="sound-toggle-btn"
+            class="header-action-btn"
+            aria-pressed="true"
+            aria-label="효과음 켜기 또는 끄기"
+          >
+            <span aria-hidden="true">🔊</span> 소리 켜기
+          </button>
+        </div>
+
+        <div class="header-row-font" role="group" aria-label="글자 크기 조절">
+          <span class="font-control-label">글자 크기</span>
+          <div class="font-btn-group">
+            <button type="button" class="font-size-btn is-active" data-font-size="normal" aria-pressed="true">
+              보통
+            </button>
+            <button type="button" class="font-size-btn" data-font-size="large" aria-pressed="false">
+              크게
+            </button>
+            <button type="button" class="font-size-btn" data-font-size="xlarge" aria-pressed="false">
+              아주 크게
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main" tabindex="-1">
+      <noscript>
+        <div class="noscript-box">
+          반짝 두뇌 놀이터를 이용하려면 브라우저에서 자바스크립트를 켜 주세요.
+        </div>
+      </noscript>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <aside class="ad-slot" aria-label="하단 배너 광고 영역">
+          <span class="ad-slot-label">광고</span>
+          <p class="ad-slot-text">
+            편안한 이용을 위해 팝업 없이 화면 맨 아래에만 조용히 자리하는 배너 공간입니다.
+          </p>
+        </aside>
+        <p class="footer-note">
+          반짝 두뇌 놀이터 · 무료 · 무로그인 · 즐거운 하루 한 판 두뇌 깨우기
+        </p>
+      </div>
+    </footer>
+
+    <div id="app-toast" class="app-toast" role="alert" aria-live="assertive"></div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
