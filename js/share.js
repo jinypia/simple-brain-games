@@ -1,5 +1,5 @@
 /**
- * 카카오톡·문자 결과 공유 및 URL 시드 도전 링크 생성/복사 유틸리티
+ * 카카오톡·문자 결과 공유, 신기록 축하 배지 렌더링 및 URL 시드 도전 링크 생성/복사 유틸리티
  */
 
 let toastTimer = null;
@@ -17,6 +17,49 @@ export function showToast(message, durationMs = 3600) {
   toastTimer = setTimeout(() => {
     toastEl.classList.remove('is-visible');
   }, durationMs);
+}
+
+export function renderNewRecordBanner({
+  isNewRecord = false,
+  isBeatPrevious = false,
+  improvementText = '',
+  currentBestText = '',
+} = {}) {
+  if (!isNewRecord) return '';
+
+  const title = isBeatPrevious ? '🎉 신기록 경신!' : '🎉 최고 기록 달성!';
+  const detail = improvementText
+    ? improvementText
+    : currentBestText
+      ? `내 최고 기록 전당에 등록되었어요! (${currentBestText})`
+      : '내 최고 기록 전당에 첫 기록이 등록되었어요!';
+
+  return `
+    <div class="new-record-banner ${isBeatPrevious ? 'is-beat-prev' : 'is-first-record'}" data-new-record-badge role="status" aria-live="polite">
+      <div class="new-record-banner-title">${title}</div>
+      <p class="new-record-banner-detail">${detail}</p>
+    </div>
+  `;
+}
+
+export function buildBestRecordShareText({
+  gameTitle,
+  resultLine,
+  bestRecordText,
+  isNewRecord = false,
+  isBeatPrevious = false,
+  challengePrompt = '너도 깨볼래?',
+}) {
+  const recordPrefix = isNewRecord
+    ? isBeatPrevious
+      ? '🎉 신기록 경신! '
+      : '🎉 최고 기록 달성! '
+    : '';
+  const bestLine = bestRecordText
+    ? `${recordPrefix}🏆 내 최고 기록: ${bestRecordText}! ${challengePrompt}`
+    : challengePrompt;
+
+  return `[반짝 두뇌 놀이터]\n'${gameTitle}' ${resultLine}\n${bestLine}`;
 }
 
 export function buildChallengeUrl({ game, level, mode, seed }) {
@@ -62,7 +105,7 @@ export async function copyTextToClipboard(text) {
 }
 
 export async function shareGameResult({ title, summaryText, challengeUrl }) {
-  const fullText = `${summaryText}\n\n나도 같은 문제 풀어보기:\n${challengeUrl}`;
+  const fullText = `${summaryText}\n\n나도 기록 깨러 도전하기:\n${challengeUrl}`;
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {

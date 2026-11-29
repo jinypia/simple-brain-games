@@ -8,10 +8,12 @@ import { mountProverbGame } from './games/proverb-game.js';
 import { mountRpsGame } from './games/rps-game.js';
 import { mountSudokuGame } from './games/sudoku-game.js';
 import { formatTime, getTodaySeed } from './prng.js';
+import { showToast } from './share.js';
 import { sound } from './sound.js';
 import {
-  getDailyCompletedCount,
-  getDailyCompletedGames,
+  clearAllRecords,
+  getGamePrimaryBest,
+  getRecordedGameCount,
   loadState,
   updateSettings,
 } from './storage.js';
@@ -162,6 +164,7 @@ let activeDestroy = null;
 let currentRoute = { view: 'home' };
 let featuredGameKeys = [];
 let allGamesExpanded = false;
+let clearModalOpen = false;
 
 let appRoot = null;
 let brandHomeBtn = null;
@@ -174,7 +177,7 @@ function formatKoreanDate(date = new Date()) {
 }
 
 function applySettingsToDom() {
-  const { fontSize, soundEnabled } = appState.settings;
+  const { fontSize, soundOn } = appState.settings;
   const safeSize = FONT_SIZES.includes(fontSize) ? fontSize : 'normal';
   document.documentElement.setAttribute('data-font-size', safeSize);
 
@@ -184,72 +187,132 @@ function applySettingsToDom() {
     btn.setAttribute('aria-pressed', String(active));
   });
 
-  sound.setEnabled(soundEnabled);
+  sound.setEnabled(soundOn);
   if (soundToggleBtn) {
-    soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
-    soundToggleBtn.classList.toggle('is-muted', !soundEnabled);
-    soundToggleBtn.innerHTML = soundEnabled
+    soundToggleBtn.setAttribute('aria-pressed', String(soundOn));
+    soundToggleBtn.classList.toggle('is-muted', !soundOn);
+    soundToggleBtn.innerHTML = soundOn
       ? '<span aria-hidden="true">🔊</span> 소리 켜기'
       : '<span aria-hidden="true">🔇</span> 소리 끄기';
   }
 }
 
-function formatBestRecord(gameKey) {
-  const rec = appState.records[gameKey] || {};
+export function getBestRecordDisplay(state, gameKey) {
+  const primary = getGamePrimaryBest(state, gameKey);
+  if (!primary) {
+    return {
+      hasRecord: false,
+      level: null,
+      shortValue: '기록 없음 · 도전하기',
+      badgeText: '첫 기록 도전',
+    };
+  }
+
+  const { level, record } = primary;
+
   if (gameKey === 'sudoku') {
-    const entries = Object.entries(rec).filter(([, v]) => v && v.bestSeconds != null);
-    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
-    const [lvl, best] = entries[0];
-    return `최고 기록 (${lvl}×${lvl}): ${formatTime(best.bestSeconds)}`;
+    const t = formatTime(record.bestSeconds);
+    return {
+      hasRecord: true,
+      level,
+      shortValue: `${t} (${level}×${level})`,
+      badgeText: `최고 기록 (${level}×${level}): ${t}`,
+    };
   }
+
   if (gameKey === 'hwatu') {
-    const entries = Object.entries(rec).filter(([, v]) => v && v.bestSeconds != null);
-    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
-    const [lvl, best] = entries[0];
-    return `최고 기록 (${lvl}장): ${formatTime(best.bestSeconds)} · ${best.bestAttempts}회`;
+    const t = formatTime(record.bestSeconds);
+    const att = record.bestAttempts ? ` · ${record.bestAttempts}회` : '';
+    return {
+      hasRecord: true,
+      level,
+      shortValue: `${t} (${level}장)`,
+      badgeText: `최고 기록 (${level}장): ${t}${att}`,
+    };
   }
+
   if (gameKey === 'proverb') {
-    const entries = Object.entries(rec).filter(([, v]) => v && v.bestScore != null);
-    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
     const modeNames = { proverb: '속담', idiom: '사자성어', mixed: '종합' };
-    const [mode, best] = entries[0];
-    return `최고 점수 (${modeNames[mode] || mode}): ${best.bestScore} / ${best.bestTotal}점`;
+    const modeLabel = modeNames[level] || level;
+    const scoreStr = `${record.bestScore}/${record.bestTotal}점`;
+    return {
+      hasRecord: true,
+      level,
+      shortValue: scoreStr,
+      badgeText: `최고 기록 (${modeLabel}): ${scoreStr}`,
+    };
   }
+
   if (gameKey === 'choseong') {
-    const entries = Object.entries(rec).filter(([, v]) => v && v.bestScore != null);
-    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
     const modeNames = { all: '전체', food_nature: '음식·자연', object_life: '사물·생활' };
-    const [mode, best] = entries[0];
-    return `최고 점수 (${modeNames[mode] || mode}): ${best.bestScore} / ${best.bestTotal}점`;
+    const modeLabel = modeNames[level] || level;
+    const scoreStr = `${record.bestScore}/${record.bestTotal}점`;
+    const timeStr = record.bestSeconds ? ` · ${formatTime(record.bestSeconds)}` : '';
+    return {
+      hasRecord: true,
+      level,
+      shortValue: scoreStr,
+      badgeText: `최고 기록 (${modeLabel}): ${scoreStr}${timeStr}`,
+    };
   }
+
   if (gameKey === 'numrush') {
-    const best = rec.classic;
-    if (!best || best.bestMs == null) return '아직 기록 없음 · 지금 시작해 보세요';
-    return `최고 기록: ${formatCentiseconds(best.bestMs)}`;
+    const t = formatCentiseconds(record.bestMs);
+    return {
+      hasRecord: true,
+      level,
+      shortValue: t,
+      badgeText: `최고 기록: ${t}`,
+    };
   }
+
   if (gameKey === 'color') {
-    const best = rec.classic;
-    if (!best || best.bestStage == null) return '아직 기록 없음 · 지금 시작해 보세요';
-    return `최고 단계: ${best.bestStage}단계 (정확도 ${best.bestAccuracy ?? 0}%)`;
+    return {
+      hasRecord: true,
+      level,
+      shortValue: `${record.bestStage}단계`,
+      badgeText: `최고 기록: ${record.bestStage}단계 (정확도 ${record.bestAccuracy ?? 0}%)`,
+    };
   }
+
   if (gameKey === 'math') {
-    const entries = Object.entries(rec).filter(([, v]) => v && v.bestMs != null);
-    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
     const levelNames = { easy: '쉬움', normal: '보통' };
-    const [lvl, best] = entries[0];
-    return `최고 기록 (${levelNames[lvl] || lvl}): ${formatCentiseconds(best.bestMs)} · ${best.bestAccuracy ?? 0}%`;
+    const levelLabel = levelNames[level] || level;
+    const t = formatCentiseconds(record.bestMs);
+    return {
+      hasRecord: true,
+      level,
+      shortValue: `${t} (${record.bestCorrect}/${record.bestTotal})`,
+      badgeText: `최고 기록 (${levelLabel}): ${t} · ${record.bestAccuracy ?? 0}%`,
+    };
   }
+
   if (gameKey === 'memory') {
-    const best = rec.classic;
-    if (!best || best.bestStage == null) return '아직 기록 없음 · 지금 시작해 보세요';
-    return `최고 기록: ${best.bestStage}단계 기억 성공`;
+    return {
+      hasRecord: true,
+      level,
+      shortValue: `${record.bestStage}단계`,
+      badgeText: `최고 기록: ${record.bestStage}단계 기억 성공`,
+    };
   }
+
   if (gameKey === 'rps') {
-    const best = rec.classic;
-    if (!best || best.bestCorrect == null) return '아직 기록 없음 · 지금 시작해 보세요';
-    return `최고 기록: ${best.bestCorrect}/${best.bestTotal || 20} (${formatCentiseconds(best.bestMs)})`;
+    const t = formatCentiseconds(record.bestMs);
+    const total = record.bestTotal || 20;
+    return {
+      hasRecord: true,
+      level,
+      shortValue: `${record.bestCorrect}/${total} · ${t}`,
+      badgeText: `최고 기록: ${record.bestCorrect}/${total} (${t})`,
+    };
   }
-  return '';
+
+  return {
+    hasRecord: false,
+    level: null,
+    shortValue: '기록 없음 · 도전하기',
+    badgeText: '첫 기록 도전',
+  };
 }
 
 function cleanupActiveView() {
@@ -259,7 +322,46 @@ function cleanupActiveView() {
   }
 }
 
-function renderGameCardHtml(game, isDoneToday) {
+function renderBestBadgeHtml(gameKey, display, compact = false) {
+  if (display.hasRecord) {
+    return `
+      <div class="best-record-badge has-record ${compact ? 'is-compact' : ''}" data-best-badge="${gameKey}">
+        <span class="best-record-icon" aria-hidden="true">🏆</span>
+        <span class="best-record-text">${display.badgeText}</span>
+      </div>
+    `;
+  }
+  return `
+    <div class="best-record-badge is-first ${compact ? 'is-compact' : ''}" data-best-badge="${gameKey}">
+      <span class="best-record-icon" aria-hidden="true">✨</span>
+      <span class="best-record-text">${display.badgeText}</span>
+    </div>
+  `;
+}
+
+function renderHallChipHtml(game, display) {
+  const targetLevel = display.level || game.defaultLevel;
+  return `
+    <button
+      type="button"
+      class="hall-chip ${display.hasRecord ? 'has-record' : 'is-empty'} ${game.cardClass}"
+      data-hall-item="${game.key}"
+      data-start-game="${game.key}"
+      data-level="${targetLevel}"
+      aria-label="${game.shortTitle} ${display.hasRecord ? `최고 기록 ${display.shortValue} - 다시 도전하기` : '기록 없음 - 도전하기'}"
+    >
+      <span class="hall-chip-top">
+        <span class="hall-chip-icon" aria-hidden="true">${game.icon}</span>
+        <span class="hall-chip-name">${game.shortTitle}</span>
+      </span>
+      <span class="hall-chip-value">
+        ${display.hasRecord ? `<span class="hall-trophy" aria-hidden="true">🏆</span> ${display.shortValue}` : '기록 없음 · 도전하기'}
+      </span>
+    </button>
+  `;
+}
+
+function renderGameCardHtml(game, display) {
   return `
     <article class="game-card ${game.cardClass}" data-featured-card="${game.key}">
       <div class="game-card-head">
@@ -267,18 +369,17 @@ function renderGameCardHtml(game, isDoneToday) {
         <div class="game-card-title-wrap">
           <div class="game-card-meta-row">
             <span class="game-card-tag">${game.tag}</span>
-            ${isDoneToday ? '<span class="done-today-badge">✓ 오늘 완료</span>' : ''}
           </div>
           <h3 class="game-card-title">${game.title}</h3>
         </div>
       </div>
       <p class="game-card-desc">${game.desc}</p>
-      <p class="game-card-record">${formatBestRecord(game.key)}</p>
+      ${renderBestBadgeHtml(game.key, display, false)}
       <button
         type="button"
         class="btn ${game.btnClass} btn-block"
         data-start-game="${game.key}"
-        data-level="${game.defaultLevel}"
+        data-level="${display.level || game.defaultLevel}"
       >
         바로 시작하기 →
       </button>
@@ -286,7 +387,7 @@ function renderGameCardHtml(game, isDoneToday) {
   `;
 }
 
-function renderCompactGameRowHtml(game, isDoneToday) {
+function renderCompactGameRowHtml(game, display) {
   return `
     <div class="all-game-item ${game.cardClass}" data-all-game-item="${game.key}">
       <div class="all-game-info">
@@ -294,21 +395,45 @@ function renderCompactGameRowHtml(game, isDoneToday) {
         <div class="all-game-text">
           <div class="all-game-title-row">
             <strong class="all-game-title">${game.title}</strong>
-            ${isDoneToday ? '<span class="done-today-badge">✓ 완료</span>' : ''}
           </div>
-          <span class="all-game-record">${formatBestRecord(game.key)}</span>
+          ${renderBestBadgeHtml(game.key, display, true)}
         </div>
       </div>
       <button
         type="button"
         class="btn ${game.btnClass} all-game-play-btn"
         data-start-game="${game.key}"
-        data-level="${game.defaultLevel}"
+        data-level="${display.level || game.defaultLevel}"
       >
         시작 →
       </button>
     </div>
   `;
+}
+
+function renderClearModalHtml() {
+  if (!clearModalOpen) return '';
+  return `
+    <div class="modal-backdrop" data-clear-modal role="dialog" aria-modal="true" aria-labelledby="clear-modal-title">
+      <div class="modal-card">
+        <h3 id="clear-modal-title" class="modal-title">🗑️ 모든 최고 기록을 비울까요?</h3>
+        <p class="modal-desc">
+          저장된 9종 두뇌 놀이의 최고 기록이 모두 초기화되며 되돌릴 수 없어요. (글자 크기·소리 설정은 그대로 유지됩니다.)
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-action="cancel-clear">취소</button>
+          <button type="button" class="btn btn-danger" data-action="confirm-clear">기록 비우기</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function handleModalEscape(e) {
+  if (e.key === 'Escape' && clearModalOpen && currentRoute.view === 'home') {
+    clearModalOpen = false;
+    renderHome({ reshuffle: false, preserveScroll: true });
+  }
 }
 
 function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
@@ -324,88 +449,76 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
     );
   }
 
-  const completed = appState.daily.completed;
-  const completedGames = getDailyCompletedGames(appState);
-  const completedCount = getDailyCompletedCount(appState);
-  const stampedCount = Math.min(completedCount, 3);
-  const streak = Math.max(1, appState.attendance.streak || 1);
+  const recordedCount = getRecordedGameCount(appState);
+  const displayMap = new Map(
+    GAME_CATALOG.map((game) => [game.key, getBestRecordDisplay(appState, game.key)])
+  );
 
-  const stampSlots = [0, 1, 2].map((idx) => {
-    const doneKey = completedGames[idx];
-    const doneGame = doneKey ? GAME_MAP.get(doneKey) : null;
-    return {
-      slotNum: idx + 1,
-      done: Boolean(doneGame),
-      icon: doneGame ? doneGame.icon : '⭐',
-      label: doneGame ? doneGame.shortTitle : `${idx + 1}번째 놀이`,
-      stateText: doneGame ? '도장 쾅!' : '아무 놀이 도전',
-    };
-  });
-
-  const stampsHtml = stampSlots
-    .map(
-      (item) => `
-      <div class="stamp-item ${item.done ? 'is-done' : ''}">
-        <div class="stamp-circle" aria-hidden="true">
-          ${item.done ? '<span class="stamp-mark">완료</span>' : `<span class="stamp-icon">${item.icon}</span>`}
-        </div>
-        <span class="stamp-label">${item.label}</span>
-        <span class="stamp-state">${item.stateText}</span>
-      </div>
-    `
-    )
-    .join('');
+  const hallChipsHtml = GAME_CATALOG.map((game) =>
+    renderHallChipHtml(game, displayMap.get(game.key))
+  ).join('');
 
   const featuredCardsHtml = featuredGameKeys
     .map((key) => {
       const game = GAME_MAP.get(key);
-      return renderGameCardHtml(game, Boolean(completed[key]));
+      return renderGameCardHtml(game, displayMap.get(key));
     })
     .join('');
 
   const allGamesHtml = GAME_CATALOG.map((game) =>
-    renderCompactGameRowHtml(game, Boolean(completed[game.key]))
+    renderCompactGameRowHtml(game, displayMap.get(game.key))
   ).join('');
 
-  let clearNoteHtml = '';
-  if (completedCount >= GAME_CATALOG.length) {
-    clearNoteHtml =
-      '<p class="all-clear-note">🏆 오늘 준비된 두뇌 놀이 9종을 모두 완주하셨어요! 정말 대단해요!</p>';
-  } else if (completedCount >= 3) {
-    clearNoteHtml =
-      '<p class="all-clear-note">🎉 오늘의 두뇌 놀이 3판을 모두 달성하셨어요! 정말 멋져요!</p>';
-  }
+  const allClearedNoteHtml =
+    recordedCount >= GAME_CATALOG.length
+      ? '<p class="all-clear-note">👑 9종 모든 두뇌 놀이의 최고 기록을 달성하셨어요! 정말 대단해요!</p>'
+      : '';
 
   appRoot.innerHTML = `
     <section class="home-shell">
       <div class="hero-card">
         <div class="hero-top-row">
           <span class="today-date">${formatKoreanDate()}</span>
-          <span class="streak-badge">🔥 연속 ${streak}일째 출석 중</span>
+          <span class="records-progress-pill" data-hero-record-count>🏆 ${recordedCount} / ${GAME_CATALOG.length}종 기록 달성</span>
         </div>
         <h1 class="hero-title">오늘의 두뇌 놀이, 가볍게 한 판!</h1>
         <p class="hero-desc">
-          회원가입 없이 바로 즐기는 인기 두뇌 놀이 9종이에요. 마음에 드는 놀이 3판을 골라 오늘의 도장을 모아 보세요!
+          회원가입 없이 바로 즐기는 인기 두뇌 놀이 9종이에요. 마음에 드는 놀이를 골라 나만의 최고 기록에 도전해 보세요!
         </p>
-
-        <div class="stamps-board" aria-label="오늘 완료한 놀이 현황">
-          <div class="stamps-header">
-            <strong>오늘 완료한 놀이 (아무 3종)</strong>
-            <span class="stamps-counter">${stampedCount} / 3 완료${
-              completedCount > 3 ? ` · 총 ${completedCount}종` : ''
-            }</span>
-          </div>
-          <div class="stamps-grid">
-            ${stampsHtml}
-          </div>
-          ${clearNoteHtml}
-        </div>
       </div>
+
+      <section class="records-hall-card" aria-label="내 최고 기록 전당" data-records-hall>
+        <div class="records-hall-header">
+          <div class="records-hall-title-row">
+            <h2 class="records-hall-title">🏆 내 최고 기록 전당</h2>
+            <span class="records-hall-counter" data-hall-counter>🏆 ${recordedCount} / ${GAME_CATALOG.length}종 기록 달성</span>
+          </div>
+          <p class="records-hall-subtitle">원하는 놀이를 누르면 바로 시작해 내 최고 기록을 세우거나 경신할 수 있어요.</p>
+        </div>
+
+        ${allClearedNoteHtml}
+
+        <div class="records-hall-grid" data-records-hall-grid>
+          ${hallChipsHtml}
+        </div>
+
+        <div class="records-hall-footer">
+          <span class="records-hall-note">최고 기록만 내 기기에 가볍게 보관됩니다.</span>
+          <button
+            type="button"
+            class="btn-clear-records"
+            data-action="open-clear-modal"
+            ${recordedCount === 0 ? 'disabled' : ''}
+          >
+            🗑️ 기록 비우기
+          </button>
+        </div>
+      </section>
 
       <div class="games-section-header">
         <div class="games-section-title-group">
           <h2>오늘의 추천 놀이 3종</h2>
-          <p>9종 중 오늘 즐길 3가지를 골라 드렸어요. 원하시는 놀이를 눌러 바로 시작하세요.</p>
+          <p>9종 중 지금 즐기기 좋은 3가지를 골라 드렸어요. 원하시는 놀이를 눌러 바로 시작하세요.</p>
         </div>
         <button
           type="button"
@@ -445,6 +558,8 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
           </div>
         </div>
       </section>
+
+      ${renderClearModalHtml()}
     </section>
   `;
 
@@ -479,12 +594,53 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
     });
   }
 
+  const openClearBtn = appRoot.querySelector('[data-action="open-clear-modal"]');
+  if (openClearBtn) {
+    openClearBtn.addEventListener('click', () => {
+      sound.playTap();
+      clearModalOpen = true;
+      renderHome({ reshuffle: false, preserveScroll: true });
+    });
+  }
+
+  const modalBackdrop = appRoot.querySelector('[data-clear-modal]');
+  if (modalBackdrop) {
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) {
+        sound.playTap();
+        clearModalOpen = false;
+        renderHome({ reshuffle: false, preserveScroll: true });
+      }
+    });
+
+    const cancelBtn = modalBackdrop.querySelector('[data-action="cancel-clear"]');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', () => {
+        sound.playTap();
+        clearModalOpen = false;
+        renderHome({ reshuffle: false, preserveScroll: true });
+      });
+    }
+
+    const confirmBtn = modalBackdrop.querySelector('[data-action="confirm-clear"]');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', () => {
+        sound.playTap();
+        appState = clearAllRecords();
+        clearModalOpen = false;
+        renderHome({ reshuffle: false, preserveScroll: true });
+        showToast('모든 최고 기록이 깔끔하게 비워졌어요.');
+      });
+    }
+  }
+
   if (!preserveScroll) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
 
 function exitToHome() {
+  clearModalOpen = false;
   if (window.location.search) {
     window.history.replaceState({}, '', window.location.pathname);
   }
@@ -492,6 +648,7 @@ function exitToHome() {
 }
 
 function startGame({ game, level, seed, isChallenge = false }) {
+  clearModalOpen = false;
   cleanupActiveView();
   currentRoute = { view: 'game', game, level, seed, isChallenge };
 
@@ -552,12 +709,14 @@ function initHeaderControls() {
 
   if (soundToggleBtn) {
     soundToggleBtn.addEventListener('click', () => {
-      const next = !appState.settings.soundEnabled;
-      appState = updateSettings({ soundEnabled: next });
+      const next = !appState.settings.soundOn;
+      appState = updateSettings({ soundOn: next });
       applySettingsToDom();
       if (next) sound.playTap();
     });
   }
+
+  document.addEventListener('keydown', handleModalEscape);
 }
 
 function registerServiceWorker() {

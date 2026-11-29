@@ -102,6 +102,33 @@ class SoundManager {
       });
     }
   }
+
+  playNewRecord() {
+    const notes = [
+      { freq: 523.25, offset: 0, dur: 0.13, type: 'triangle' },
+      { freq: 659.25, offset: 0.1, dur: 0.13, type: 'triangle' },
+      { freq: 783.99, offset: 0.2, dur: 0.14, type: 'triangle' },
+      { freq: 1046.5, offset: 0.31, dur: 0.18, type: 'sine' },
+      { freq: 1318.51, offset: 0.45, dur: 0.44, type: 'sine' },
+    ];
+    for (const n of notes) {
+      this.playTone({
+        freq: n.freq,
+        type: n.type,
+        startOffset: n.offset,
+        duration: n.dur,
+        gain: 0.15,
+      });
+    }
+    // 황금 화음 하모니 레이어
+    this.playTone({
+      freq: 1046.5,
+      type: 'triangle',
+      startOffset: 0.45,
+      duration: 0.44,
+      gain: 0.08,
+    });
+  }
 }
 
 export const sound = new SoundManager();

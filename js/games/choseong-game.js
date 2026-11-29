@@ -4,9 +4,15 @@ import {
   normalizeChoseongMode,
 } from '../data/choseong.js';
 import { formatTime, generateNewSeed } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { markGameCompleted } from '../storage.js';
+import { saveBestRecord } from '../storage.js';
 
 const CHOICE_CIRCLES = ['①', '②', '③', '④'];
 
@@ -107,13 +113,17 @@ export function mountChoseongGame({ container, level, seed, isChallenge, onExit,
     } else {
       completed = true;
       stopTimer();
-      sound.playComplete();
-      const { isNewBest } = markGameCompleted('choseong', currentMode, {
+      const { isNewRecord, previousBest, bestRecord } = saveBestRecord('choseong', currentMode, {
         score,
         total: round.questions.length,
         seconds: elapsedSeconds,
       });
-      lastCompletionMeta = { isNewBest };
+      if (isNewRecord) {
+        sound.playNewRecord();
+      } else {
+        sound.playComplete();
+      }
+      lastCompletionMeta = { isNewRecord, previousBest, bestRecord };
       if (onStateUpdated) onStateUpdated();
       render();
     }
@@ -128,9 +138,39 @@ export function mountChoseongGame({ container, level, seed, isChallenge, onExit,
       seed: currentSeed,
     });
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'초성 퀴즈 (${round.config.label})'에서 ${total}문제 중 ${score}문제 정답 (${formatTime(
-      elapsedSeconds
-    )})으로 '${grade.badge}' 등급을 받았어요!\n같은 문제로 도전해 보실래요?`;
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
+    const bestRec = lastCompletionMeta?.bestRecord || {
+      bestScore: score,
+      bestTotal: total,
+      bestSeconds: Math.max(1, elapsedSeconds),
+    };
+    const bestText = `${bestRec.bestScore}/${bestRec.bestTotal}점${bestRec.bestSeconds ? ` (${formatTime(bestRec.bestSeconds)})` : ''}`;
+
+    let improvementText = '';
+    if (isNewRecord && prevBest) {
+      if (bestRec.bestScore > prevBest.bestScore) {
+        improvementText = `이전 최고 ${prevBest.bestScore}/${prevBest.bestTotal}점보다 +${bestRec.bestScore - prevBest.bestScore}점 상승했어요!`;
+      } else if (prevBest.bestSeconds && bestRec.bestSeconds < prevBest.bestSeconds) {
+        improvementText = `같은 ${bestRec.bestScore}점, 이전보다 ${prevBest.bestSeconds - bestRec.bestSeconds}초 단축했어요!`;
+      }
+    }
+
+    const summaryText = buildBestRecordShareText({
+      gameTitle: `초성 퀴즈 (${round.config.label})`,
+      resultLine: `에서 ${total}문제 중 ${score}문제 정답 (${formatTime(elapsedSeconds)}, ${grade.badge})!`,
+      bestRecordText: bestText,
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: `${round.config.label} ${bestText}`,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -139,25 +179,24 @@ export function mountChoseongGame({ container, level, seed, isChallenge, onExit,
           <span class="game-seed-pill">문제 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">${grade.badge}</div>
           <h2 class="celebration-title">${total}문제 중 ${score}문제 정답!</h2>
-          <p class="celebration-subtitle">
-            ${grade.message}${lastCompletionMeta?.isNewBest ? ' 새 최고 기록이에요!' : ''}
-          </p>
+          <p class="celebration-subtitle">${grade.message}</p>
 
           <div class="result-stats-grid">
             <div class="result-stat">
-              <span class="result-stat-label">선택 모드</span>
-              <strong class="result-stat-value">${round.config.label}</strong>
-            </div>
-            <div class="result-stat">
-              <span class="result-stat-label">점수</span>
-              <strong class="result-stat-value">${score} / ${total}</strong>
+              <span class="result-stat-label">이번 점수</span>
+              <strong class="result-stat-value">${score} / ${total}점</strong>
             </div>
             <div class="result-stat">
               <span class="result-stat-label">소요 시간</span>
               <strong class="result-stat-value">${formatTime(elapsedSeconds)}</strong>
+            </div>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 기록</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
           </div>
 

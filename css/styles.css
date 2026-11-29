@@ -437,16 +437,18 @@ button:disabled {
   color: var(--ink-secondary);
 }
 
-.streak-badge {
+.records-progress-pill {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
-  background-color: var(--accent-gold-bg);
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
   border: 2px solid #f59e0b;
   color: #78350f;
   font-weight: 800;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
+  white-space: nowrap;
 }
 
 .hero-title {
@@ -457,99 +459,197 @@ button:disabled {
 }
 
 .hero-desc {
-  margin: 0 0 18px;
+  margin: 0;
   color: var(--ink-secondary);
   font-size: 0.96rem;
 }
 
-.stamps-board {
-  background-color: var(--bg-warm);
-  border: 2px solid var(--border-soft);
-  border-radius: var(--radius-md);
-  padding: 14px;
-}
+/* ================= 🏆 내 최고 기록 전당 위젯 ================= */
 
-.stamps-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-size: 0.92rem;
-}
-
-.stamps-counter {
-  font-weight: 800;
-  color: var(--accent-primary);
-  white-space: nowrap;
-}
-
-.stamps-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.stamp-item {
-  background-color: var(--bg-card);
-  border: 2px dashed var(--border-soft);
-  border-radius: var(--radius-sm);
-  padding: 12px 6px;
+.records-hall-card {
+  background: linear-gradient(180deg, #fffdf7 0%, #fffbeb 100%);
+  border: 2.5px solid #f59e0b;
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  box-shadow: 0 6px 18px rgba(180, 83, 9, 0.1);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  gap: 14px;
+}
+
+.records-hall-header {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
-.stamp-item.is-done {
-  border-style: solid;
-  border-color: #d97706;
-  background-color: #fffbeb;
-}
-
-.stamp-circle {
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  background-color: var(--bg-soft);
+.records-hall-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  font-size: 1.3rem;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.stamp-item.is-done .stamp-circle {
-  background-color: #dc2626;
-  color: #ffffff;
-  border: 3px solid #f59e0b;
-  transform: rotate(-8deg);
+.records-hall-title {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: #78350f;
 }
 
-.stamp-mark {
+.records-hall-subtitle {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.records-hall-counter {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: #fef3c7;
+  border: 2px solid #d97706;
+  color: #78350f;
   font-size: 0.82rem;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
-.stamp-label {
+.records-hall-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.hall-chip {
+  min-width: 0;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 10px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-soft);
+  border-left-width: 5px;
+  background-color: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.hall-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 26, 26, 0.08);
+}
+
+.hall-chip:active {
+  transform: scale(0.98);
+}
+
+.hall-chip.has-record {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #f59e0b;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.14);
+}
+
+.hall-chip.is-empty {
+  border-style: dashed;
+  border-left-style: solid;
+  background-color: #ffffff;
+}
+
+.hall-chip-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hall-chip-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.hall-chip-name {
   font-size: 0.82rem;
   font-weight: 800;
   color: var(--ink-primary);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
-.stamp-state {
-  font-size: 0.76rem;
-  font-weight: 700;
+.hall-chip-value {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.25;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.hall-chip.has-record .hall-chip-value {
+  color: #92400e;
+}
+
+.hall-chip.is-empty .hall-chip-value {
   color: var(--ink-muted);
+  font-weight: 700;
 }
 
-.stamp-item.is-done .stamp-state {
-  color: #b91c1c;
+.hall-trophy {
+  font-size: 0.84rem;
+  line-height: 1;
+}
+
+.records-hall-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #e7c982;
+}
+
+.records-hall-note {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.btn-clear-records {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid #d6c5a3;
+  background-color: #ffffff;
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.btn-clear-records:hover:not(:disabled) {
+  border-color: var(--error-border);
+  background-color: var(--error-bg);
+  color: var(--error-ink);
 }
 
 .all-clear-note {
-  margin: 12px 0 0;
+  margin: 0;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background-color: var(--success-bg);
@@ -694,14 +794,47 @@ button:disabled {
   font-size: 0.94rem;
 }
 
-.game-card-record {
-  margin: 0;
+.best-record-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
-  background-color: var(--bg-warm);
   font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.best-record-badge.has-record {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 2px solid #f59e0b;
+  color: #78350f;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.16);
+}
+
+.best-record-badge.is-first {
+  background-color: #f8f3e8;
+  border: 1.5px dashed #c8bba4;
+  color: var(--ink-secondary);
   font-weight: 700;
-  color: var(--ink-primary);
+}
+
+.best-record-badge.is-compact {
+  padding: 4px 9px;
+  font-size: 0.76rem;
+  border-radius: 10px;
+  margin-top: 2px;
+}
+
+.best-record-icon {
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.best-record-text {
+  min-width: 0;
 }
 
 .all-games-section {
@@ -1390,6 +1523,53 @@ button:disabled {
   text-align: center;
 }
 
+.celebration-card.is-new-record {
+  background: linear-gradient(180deg, #fffdf5 0%, #ffffff 38%);
+  border-color: #d97706;
+  box-shadow: 0 8px 26px rgba(217, 119, 6, 0.18);
+}
+
+@keyframes record-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  70% {
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.new-record-banner {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 55%, #fcd34d 100%);
+  border: 3px solid #d97706;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  animation: record-pop 0.35s ease-out;
+}
+
+.new-record-banner-title {
+  font-size: 1.18rem;
+  font-weight: 900;
+  color: #78350f;
+  line-height: 1.25;
+}
+
+.new-record-banner-detail {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #92400e;
+}
+
 .celebration-badge {
   display: inline-block;
   align-self: center;
@@ -1428,6 +1608,16 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.result-stat.is-best-stat {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #f59e0b;
+}
+
+.result-stat.is-best-stat .result-stat-label,
+.result-stat.is-best-stat .result-stat-value {
+  color: #78350f;
 }
 
 .result-stat-label {
@@ -2165,9 +2355,68 @@ button:disabled {
   font-weight: 900;
 }
 
+.btn-danger {
+  background-color: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background-color: rgba(26, 26, 26, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--bg-card);
+  border: 2.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 22px 18px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--ink-primary);
+}
+
+.modal-desc {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 /* ================= 태블릿 / 데스크톱 반응형 ================= */
 
 @media (min-width: 640px) {
+  .records-hall-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
   .header-inner {
     flex-direction: row;
     align-items: center;
@@ -2245,6 +2494,19 @@ button:disabled {
 }
 
 @media (max-width: 420px) {
+  .records-hall-card {
+    padding: 14px 12px;
+  }
+
+  .records-hall-grid {
+    gap: 8px;
+  }
+
+  .hall-chip {
+    padding: 9px 8px;
+    min-height: 70px;
+  }
+
   .result-stats-grid {
     grid-template-columns: 1fr;
   }

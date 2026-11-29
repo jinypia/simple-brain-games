@@ -1,7 +1,13 @@
 import { createRng, generateNewSeed, normalizeSeed } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { loadState, markGameCompleted } from '../storage.js';
+import { loadState, saveBestRecord } from '../storage.js';
 
 export const COLOR_TIME_LIMIT_SEC = 45;
 const COLOR_TIME_LIMIT_MS = COLOR_TIME_LIMIT_SEC * 1000;
@@ -123,17 +129,21 @@ export function mountColorGame({ container, seed, isChallenge, onExit, onStateUp
     if (completed) return;
     completed = true;
     stopTimer();
-    sound.playComplete();
 
     const totalTaps = correctTaps + wrongTaps;
     const accuracy = totalTaps > 0 ? Math.round((correctTaps / totalTaps) * 100) : 0;
 
-    const { state, isNewBest } = markGameCompleted('color', 'classic', {
+    const { isNewRecord, previousBest, bestRecord } = saveBestRecord('color', 'classic', {
       stage: clearedStages,
       accuracy,
     });
-    const bestStage = state.records?.color?.classic?.bestStage ?? clearedStages;
-    lastCompletionMeta = { isNewBest, bestStage, accuracy };
+    if (isNewRecord) {
+      sound.playNewRecord();
+    } else {
+      sound.playComplete();
+    }
+    const bestStage = bestRecord?.bestStage ?? clearedStages;
+    lastCompletionMeta = { isNewRecord, previousBest, bestRecord, bestStage, accuracy };
     if (onStateUpdated) onStateUpdated();
     renderCompletion();
   }
@@ -269,10 +279,36 @@ export function mountColorGame({ container, seed, isChallenge, onExit, onStateUp
       game: 'color',
       seed: currentSeed,
     });
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
     const accuracy = lastCompletionMeta?.accuracy ?? 0;
     const bestStage = lastCompletionMeta?.bestStage ?? clearedStages;
+    const bestText = bestStage > 0 ? `${bestStage}단계` : '기록 없음';
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'다른 색깔 찾기' 45초 타임어택에서 ${clearedStages}단계 달성! (정확도 ${accuracy}%, ${grade.badge})\n같은 색깔 문제로 도전해 보실래요?`;
+    let improvementText = '';
+    if (isNewRecord && prevBest) {
+      if (bestStage > prevBest.bestStage) {
+        improvementText = `이전 최고 ${prevBest.bestStage}단계보다 +${bestStage - prevBest.bestStage}단계 돌파했어요!`;
+      } else if (accuracy > (prevBest.bestAccuracy ?? 0)) {
+        improvementText = `같은 ${bestStage}단계에서 정확도를 +${accuracy - (prevBest.bestAccuracy ?? 0)}% 끌어올렸어요!`;
+      }
+    }
+
+    const summaryText = buildBestRecordShareText({
+      gameTitle: '다른 색깔 찾기',
+      resultLine: `45초 타임어택에서 ${clearedStages}단계 달성! (정확도 ${accuracy}%, ${grade.badge})`,
+      bestRecordText: bestStage > 0 ? `${bestStage}단계` : '',
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: bestText,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -281,12 +317,11 @@ export function mountColorGame({ container, seed, isChallenge, onExit, onStateUp
           <span class="game-seed-pill">문제 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">${grade.badge}</div>
           <h2 class="celebration-title">${clearedStages}단계 달성!</h2>
-          <p class="celebration-subtitle">
-            ${grade.message}${lastCompletionMeta?.isNewBest ? ' 🎉 새 최고 단계 기록이에요!' : ''}
-          </p>
+          <p class="celebration-subtitle">${grade.message}</p>
 
           <div class="result-stats-grid">
             <div class="result-stat">
@@ -297,9 +332,9 @@ export function mountColorGame({ container, seed, isChallenge, onExit, onStateUp
               <span class="result-stat-label">정확도</span>
               <strong class="result-stat-value">${accuracy}%</strong>
             </div>
-            <div class="result-stat">
-              <span class="result-stat-label">최고 단계</span>
-              <strong class="result-stat-value">${bestStage}단계</strong>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 단계</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
           </div>
 

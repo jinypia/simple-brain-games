@@ -1,7 +1,13 @@
 import { createRng, generateNewSeed, normalizeSeed } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { loadState, markGameCompleted } from '../storage.js';
+import { loadState, saveBestRecord } from '../storage.js';
 
 export const MEMORY_PADS = [
   {
@@ -205,13 +211,17 @@ export function mountMemoryGame({ container, seed, isChallenge, onExit, onStateU
     if (phase === 'done') return;
     phase = 'done';
     clearAllTimers();
-    sound.playComplete();
 
-    const { state, isNewBest } = markGameCompleted('memory', 'classic', {
+    const { isNewRecord, previousBest, bestRecord } = saveBestRecord('memory', 'classic', {
       stage: clearedStages,
     });
-    const bestStage = state.records?.memory?.classic?.bestStage ?? clearedStages;
-    lastCompletionMeta = { isNewBest, bestStage };
+    if (isNewRecord) {
+      sound.playNewRecord();
+    } else {
+      sound.playComplete();
+    }
+    const bestStage = bestRecord?.bestStage ?? clearedStages;
+    lastCompletionMeta = { isNewRecord, previousBest, bestRecord, bestStage };
     if (onStateUpdated) onStateUpdated();
     renderCompletion();
   }
@@ -291,15 +301,37 @@ export function mountMemoryGame({ container, seed, isChallenge, onExit, onStateU
 
   function renderCompletion() {
     const grade = getMemoryBadge(clearedStages);
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
     const bestStage = lastCompletionMeta?.bestStage ?? clearedStages;
+    const bestText = bestStage > 0 ? `${bestStage}단계` : '기록 없음';
     const challengeUrl = buildChallengeUrl({
       game: 'memory',
       seed: currentSeed,
     });
 
+    const improvementText =
+      isNewRecord && prevBest
+        ? `이전 최고 ${prevBest.bestStage}단계보다 +${bestStage - prevBest.bestStage}단계 돌파했어요!`
+        : '';
+
     const headline =
       clearedStages > 0 ? `${clearedStages}단계 기억 성공!` : '아쉽게 1단계에서 멈췄어요!';
-    const summaryText = `[반짝 두뇌 놀이터]\n'깜빡 기억력'에서 ${clearedStages}단계 기억 성공! (${grade.badge})\n같은 순서로 몇 단계까지 기억할 수 있는지 도전해 보세요!`;
+    const summaryText = buildBestRecordShareText({
+      gameTitle: '깜빡 기억력',
+      resultLine: `에서 ${clearedStages}단계 기억 성공! (${grade.badge})`,
+      bestRecordText: bestStage > 0 ? `${bestStage}단계` : '',
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: bestText,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -308,21 +340,20 @@ export function mountMemoryGame({ container, seed, isChallenge, onExit, onStateU
           <span class="game-seed-pill">순서 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">${grade.badge}</div>
           <h2 class="celebration-title">${headline}</h2>
-          <p class="celebration-subtitle">
-            ${grade.message}${lastCompletionMeta?.isNewBest ? ' 🎉 새 최고 단계 기록이에요!' : ''}
-          </p>
+          <p class="celebration-subtitle">${grade.message}</p>
 
           <div class="result-stats-grid">
             <div class="result-stat">
               <span class="result-stat-label">최종 도달 단계</span>
               <strong class="result-stat-value">${clearedStages}단계</strong>
             </div>
-            <div class="result-stat">
-              <span class="result-stat-label">최고 단계</span>
-              <strong class="result-stat-value">${bestStage}단계</strong>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 단계</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
             <div class="result-stat">
               <span class="result-stat-label">도전한 순서</span>

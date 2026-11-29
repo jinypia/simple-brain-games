@@ -1,7 +1,13 @@
 import { createRng, generateNewSeed, normalizeSeed, shuffle } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { loadState, markGameCompleted } from '../storage.js';
+import { loadState, saveBestRecord } from '../storage.js';
 import { formatCentiseconds } from './numrush-game.js';
 
 export const MATH_TOTAL = 15;
@@ -258,21 +264,26 @@ export function mountMathGame({ container, level, seed, isChallenge, onExit, onS
     elapsedMs =
       startTimeMs !== null ? Math.max(10, Math.round(performance.now() - startTimeMs)) : Math.max(10, Math.round(elapsedMs));
     clearTimers();
-    sound.playComplete();
 
     const accuracy = Math.round((correctCount / MATH_TOTAL) * 100);
-    const { state, isNewBest } = markGameCompleted('math', currentLevel, {
+    const { isNewRecord, previousBest, bestRecord } = saveBestRecord('math', currentLevel, {
       correct: correctCount,
       total: MATH_TOTAL,
       accuracy,
       ms: elapsedMs,
     });
-    const bestRec = state.records?.math?.[currentLevel] || {
+    if (isNewRecord) {
+      sound.playNewRecord();
+    } else {
+      sound.playComplete();
+    }
+    const bestRec = bestRecord || {
       bestMs: elapsedMs,
       bestAccuracy: accuracy,
       bestCorrect: correctCount,
+      bestTotal: MATH_TOTAL,
     };
-    lastCompletionMeta = { isNewBest, accuracy, bestRec };
+    lastCompletionMeta = { isNewRecord, previousBest, bestRecord, accuracy, bestRec };
     if (onStateUpdated) onStateUpdated();
     renderCompletion();
   }
@@ -370,11 +381,22 @@ export function mountMathGame({ container, level, seed, isChallenge, onExit, onS
   function renderCompletion() {
     const accuracy = lastCompletionMeta?.accuracy ?? Math.round((correctCount / MATH_TOTAL) * 100);
     const grade = getMathBadge(accuracy, elapsedMs);
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
     const bestRec = lastCompletionMeta?.bestRec;
     const bestText =
       bestRec && bestRec.bestMs != null
         ? `${formatCentiseconds(bestRec.bestMs)} (${bestRec.bestAccuracy ?? accuracy}%)`
         : formatCentiseconds(elapsedMs);
+
+    let improvementText = '';
+    if (isNewRecord && prevBest && bestRec) {
+      if (bestRec.bestCorrect > prevBest.bestCorrect) {
+        improvementText = `이전 최고 ${prevBest.bestCorrect}/${prevBest.bestTotal}보다 +${bestRec.bestCorrect - prevBest.bestCorrect}문제 상승했어요!`;
+      } else if (bestRec.bestMs < prevBest.bestMs) {
+        improvementText = `이전 최고 ${formatCentiseconds(prevBest.bestMs)}보다 ${((prevBest.bestMs - bestRec.bestMs) / 1000).toFixed(2)}초 단축했어요!`;
+      }
+    }
 
     const challengeUrl = buildChallengeUrl({
       game: 'math',
@@ -382,9 +404,21 @@ export function mountMathGame({ container, level, seed, isChallenge, onExit, onS
       seed: currentSeed,
     });
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'스피드 암산 (${round.config.shortLabel})' 15문제를 ${formatCentiseconds(
-      elapsedMs
-    )} 만에 완주! (정확도 ${accuracy}%, ${grade.badge})\n같은 15문제로 제 기록에 도전해 보세요!`;
+    const summaryText = buildBestRecordShareText({
+      gameTitle: `스피드 암산 (${round.config.shortLabel})`,
+      resultLine: `15문제를 ${formatCentiseconds(elapsedMs)} 만에 완주! (정확도 ${accuracy}%, ${grade.badge})`,
+      bestRecordText: `${round.config.shortLabel} ${bestText}`,
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: `${round.config.shortLabel} ${bestText}`,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -393,12 +427,11 @@ export function mountMathGame({ container, level, seed, isChallenge, onExit, onS
           <span class="game-seed-pill">문제 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">${grade.badge}</div>
           <h2 class="celebration-title">15문제 ${formatCentiseconds(elapsedMs)} 클리어!</h2>
-          <p class="celebration-subtitle">
-            ${grade.message}${lastCompletionMeta?.isNewBest ? ' 🎉 새 최고 기록 갱신!' : ''}
-          </p>
+          <p class="celebration-subtitle">${grade.message}</p>
 
           <div class="result-stats-grid">
             <div class="result-stat">
@@ -409,8 +442,8 @@ export function mountMathGame({ container, level, seed, isChallenge, onExit, onS
               <span class="result-stat-label">정확도</span>
               <strong class="result-stat-value">${accuracy}% (${correctCount}/${MATH_TOTAL})</strong>
             </div>
-            <div class="result-stat">
-              <span class="result-stat-label">최고 기록</span>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 기록</span>
               <strong class="result-stat-value">${bestText}</strong>
             </div>
           </div>

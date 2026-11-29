@@ -28,8 +28,20 @@ import {
   getRpsCorrectHand,
   judgeRpsAnswer,
 } from '../js/games/rps-game.js';
-import { GAME_CATALOG, pickRandomFeaturedGames } from '../js/app.js';
-import { ALL_GAME_KEYS, mergeState } from '../js/storage.js';
+import { GAME_CATALOG, getBestRecordDisplay, pickRandomFeaturedGames } from '../js/app.js';
+import {
+  ALL_GAME_KEYS,
+  STORAGE_KEY,
+  STORAGE_VERSION,
+  clearAllRecords,
+  getRecordedGameCount,
+  loadState,
+  mergeState,
+  migrateState,
+  saveBestRecord,
+  updateSettings,
+} from '../js/storage.js';
+import { buildBestRecordShareText, renderNewRecordBanner } from '../js/share.js';
 import { createRng, shuffle } from '../js/prng.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -436,7 +448,7 @@ console.log('\n=== 10. 신규 게임 9: 청개구리 가위바위보 판정 로�
   pass('청개구리 가위바위보 이기기/지기 전수 판정 및 20문항 시드 결정론성 통과');
 }
 
-console.log('\n=== 11. 메인 9종 카탈로그·랜덤 3종 추천·기존 6종 localStorage 안전 병합 검증 ===');
+console.log('\n=== 11. 메인 9종 카탈로그·랜덤 3종·슬림 최고 기록 스토리지·마이그레이션 검증 ===');
 {
   const expectedKeys = ['sudoku', 'hwatu', 'proverb', 'choseong', 'numrush', 'color', 'math', 'memory', 'rps'];
   assert.equal(GAME_CATALOG.length, 9, '전체 게임 카탈로그는 정확히 9종이어야 합니다');
@@ -446,31 +458,148 @@ console.log('\n=== 11. 메인 9종 카탈로그·랜덤 3종 추천·기존 6종
     assert.ok(validKeys.has(expectedKey), `게임 카탈로그 누락: ${expectedKey}`);
   }
 
-  // 기존 6종 유저 localStorage 안전 병합 검증
+  // 11-1. 레거시 v1(attendance/daily/completedDates/plays/soundEnabled 포함) → 슬림 v2 마이그레이션 검증
   const legacySaved = {
     settings: { fontSize: 'large', soundEnabled: false },
-    attendance: { streak: 5, lastVisitDate: '2026-11-28', completedDates: ['2026-11-28'] },
+    attendance: { streak: 5, lastVisitDate: '2026-11-28', completedDates: ['2026-11-27', '2026-11-28'] },
     daily: {
       date: '2026-11-29',
       completed: { sudoku: true, hwatu: false, proverb: true, choseong: false, numrush: true, color: false },
       completedOrder: ['sudoku', 'proverb', 'numrush'],
     },
+    today: { completed: ['sudoku'] },
     records: {
       sudoku: { 4: { bestSeconds: 42, plays: 3 } },
+      hwatu: { 8: { bestSeconds: 31, bestAttempts: 6, plays: 2 } },
+      proverb: { mixed: { bestScore: 9, bestTotal: 10, plays: 4 } },
+      choseong: { all: { bestScore: 8, bestTotal: 10, bestSeconds: 55, plays: 1 } },
       numrush: { classic: { bestMs: 14200, plays: 2 } },
+      color: { classic: { bestStage: 14, bestAccuracy: 94, plays: 5 } },
+      math: { easy: { bestCorrect: 15, bestTotal: 15, bestAccuracy: 100, bestMs: 26500, plays: 3 } },
+      memory: { classic: { bestStage: 7, plays: 2 } },
+      rps: { classic: { bestCorrect: 19, bestTotal: 20, bestMs: 23450, plays: 1 } },
     },
   };
-  const merged = mergeState(legacySaved);
-  assert.equal(merged.settings.fontSize, 'large');
-  assert.equal(merged.records.sudoku[4].bestSeconds, 42);
-  assert.equal(merged.records.numrush.classic.bestMs, 14200);
-  assert.deepEqual(merged.records.math, {});
-  assert.deepEqual(merged.records.memory, {});
-  assert.deepEqual(merged.records.rps, {});
-  assert.equal(merged.daily.completed.sudoku, true);
-  assert.equal(merged.daily.completed.math, false);
-  assert.equal(merged.daily.completed.memory, false);
-  assert.equal(merged.daily.completed.rps, false);
+  const migrated = migrateState(legacySaved);
+  assert.deepEqual(mergeState(legacySaved), migrated, 'mergeState는 migrateState와 동일해야 합니다');
+  assert.equal(migrated.version, STORAGE_VERSION, '슬림 스키마 version 확인');
+  assert.deepEqual(migrated.settings, { fontSize: 'large', soundOn: false }, 'settings(soundEnabled → soundOn) 마이그레이션 확인');
+  assert.equal('attendance' in migrated, false, 'attendance 필드 완전 제거 확인');
+  assert.equal('daily' in migrated, false, 'daily 필드 완전 제거 확인');
+  assert.equal('today' in migrated, false, 'today 필드 완전 제거 확인');
+  assert.equal('completedDates' in migrated, false, 'completedDates 필드 완전 제거 확인');
+
+  const migratedJson = JSON.stringify(migrated);
+  for (const bannedKey of ['attendance', 'completedDates', 'streak', 'daily', 'completedOrder', 'plays', 'soundEnabled']) {
+    assert.equal(migratedJson.includes(`"${bannedKey}"`), false, `슬림 스토리지 JSON에 불필요 키 잔존: ${bannedKey}`);
+  }
+
+  assert.equal(migrated.records.sudoku['4'].bestSeconds, 42);
+  assert.equal(migrated.records.hwatu['8'].bestSeconds, 31);
+  assert.equal(migrated.records.hwatu['8'].bestAttempts, 6);
+  assert.equal(migrated.records.proverb.mixed.bestScore, 9);
+  assert.equal(migrated.records.choseong.all.bestScore, 8);
+  assert.equal(migrated.records.choseong.all.bestSeconds, 55);
+  assert.equal(migrated.records.numrush.classic.bestMs, 14200);
+  assert.equal(migrated.records.color.classic.bestStage, 14);
+  assert.equal(migrated.records.color.classic.bestAccuracy, 94);
+  assert.equal(migrated.records.math.easy.bestCorrect, 15);
+  assert.equal(migrated.records.math.easy.bestMs, 26500);
+  assert.equal(migrated.records.memory.classic.bestStage, 7);
+  assert.equal(migrated.records.rps.classic.bestCorrect, 19);
+  assert.equal(migrated.records.rps.classic.bestMs, 23450);
+  assert.equal(getRecordedGameCount(migrated), 9, '마이그레이션된 9종 최고 기록 모두 인식 확인');
+
+  // 11-2. 모의 localStorage에서 자동 정리·9종 saveBestRecord·isNewRecord·achievedAt·clearAllRecords 검증
+  const memStore = new Map();
+  const prevWindow = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+      setItem: (k, v) => memStore.set(k, String(v)),
+      removeItem: (k) => memStore.delete(k),
+    },
+  };
+
+  try {
+    // 레거시 데이터가 localStorage에 있으면 loadState() 시 자동으로 슬림 스키마로 정리 저장
+    memStore.set(STORAGE_KEY, JSON.stringify(legacySaved));
+    const autoMigrated = loadState();
+    assert.equal(autoMigrated.records.numrush.classic.bestMs, 14200);
+    const cleanedRaw = memStore.get(STORAGE_KEY);
+    assert.equal(cleanedRaw.includes('attendance'), false, 'localStorage 자동 정리 후 attendance 제거 확인');
+    assert.equal(cleanedRaw.includes('completedDates'), false, 'localStorage 자동 정리 후 completedDates 제거 확인');
+    assert.equal(cleanedRaw.includes('"plays"'), false, 'localStorage 자동 정리 후 plays 제거 확인');
+
+    // 기록 비우기 시 설정은 유지하고 9종 기록만 초기화
+    const afterClear = clearAllRecords();
+    assert.equal(getRecordedGameCount(afterClear), 0, 'clearAllRecords 후 기록 수 0 확인');
+    assert.deepEqual(afterClear.settings, { fontSize: 'large', soundOn: false }, 'clearAllRecords 후 설정 보존 확인');
+    updateSettings({ fontSize: 'xlarge', soundOn: true });
+    assert.deepEqual(loadState().settings, { fontSize: 'xlarge', soundOn: true });
+
+    // 9종 게임 첫 기록(isNewRecord=true) → 더 낮은/느린 기록(isNewRecord=false) → 신기록 경신(isNewRecord=true) 검증
+    const t1 = '2026-11-30T01:00:00.000Z';
+    const t2 = '2026-11-30T02:00:00.000Z';
+    const t3 = '2026-11-30T03:00:00.000Z';
+
+    const cases = [
+      ['sudoku', '4', { seconds: 50 }, { seconds: 65 }, { seconds: 38 }],
+      ['hwatu', '8', { seconds: 40, attempts: 8 }, { seconds: 45, attempts: 7 }, { seconds: 40, attempts: 6 }],
+      ['proverb', 'mixed', { score: 7, total: 10 }, { score: 7, total: 10 }, { score: 10, total: 10 }],
+      ['choseong', 'all', { score: 8, total: 10, seconds: 60 }, { score: 8, total: 10, seconds: 70 }, { score: 8, total: 10, seconds: 45 }],
+      ['numrush', 'classic', { ms: 22450 }, { ms: 25100 }, { ms: 18420 }],
+      ['color', 'classic', { stage: 10, accuracy: 90 }, { stage: 9, accuracy: 100 }, { stage: 14, accuracy: 95 }],
+      ['math', 'easy', { correct: 14, total: 15, accuracy: 93, ms: 32000 }, { correct: 13, total: 15, accuracy: 87, ms: 20000 }, { correct: 14, total: 15, accuracy: 93, ms: 25000 }],
+      ['memory', 'classic', { stage: 5 }, { stage: 4 }, { stage: 9 }],
+      ['rps', 'classic', { correct: 18, total: 20, ms: 29000 }, { correct: 18, total: 20, ms: 31000 }, { correct: 20, total: 20, ms: 27500 }],
+    ];
+
+    for (const [gameKey, levelKey, firstRes, worseRes, betterRes] of cases) {
+      const r1 = saveBestRecord(gameKey, levelKey, firstRes, t1);
+      assert.equal(r1.isNewRecord, true, `${gameKey} 첫 기록은 isNewRecord=true여야 함`);
+      assert.equal(r1.previousBest, null, `${gameKey} 첫 기록 previousBest는 null이어야 함`);
+      assert.equal(r1.bestRecord.achievedAt, t1, `${gameKey} 첫 기록 achievedAt 저장 확인`);
+      assert.equal('plays' in r1.bestRecord, false, `${gameKey} plays 필드 미저장 확인`);
+
+      const r2 = saveBestRecord(gameKey, levelKey, worseRes, t2);
+      assert.equal(r2.isNewRecord, false, `${gameKey} 저조한 기록은 isNewRecord=false여야 함`);
+      assert.deepEqual(r2.bestRecord, r1.bestRecord, `${gameKey} 저조한 기록 시 기존 최고 기록 불변 확인`);
+      assert.equal(r2.bestRecord.achievedAt, t1, `${gameKey} 저조한 기록 시 achievedAt 불변 확인`);
+
+      const r3 = saveBestRecord(gameKey, levelKey, betterRes, t3);
+      assert.equal(r3.isNewRecord, true, `${gameKey} 신기록 경신 시 isNewRecord=true여야 함`);
+      assert.deepEqual(r3.previousBest, r1.bestRecord, `${gameKey} 신기록 경신 시 previousBest 정확 반환 확인`);
+      assert.equal(r3.bestRecord.achievedAt, t3, `${gameKey} 신기록 경신 시 achievedAt 갱신 확인`);
+    }
+
+    const finalState = loadState();
+    assert.equal(getRecordedGameCount(finalState), 9, '9종 모두 기록 저장 확인');
+    for (const key of expectedKeys) {
+      const disp = getBestRecordDisplay(finalState, key);
+      assert.equal(disp.hasRecord, true, `${key} 표시용 최고 기록 hasRecord=true 확인`);
+      assert.ok(disp.badgeText.includes('최고 기록'), `${key} 배지 문구 확인`);
+    }
+
+    // 공유 문구 & 신기록 배지 헬퍼 검증
+    const shareMsg = buildBestRecordShareText({
+      gameTitle: '숫자 순발력 1 to 25',
+      resultLine: '를 18.42초 만에 완주했어요!',
+      bestRecordText: '18.42초',
+      isNewRecord: true,
+      isBeatPrevious: true,
+    });
+    assert.ok(shareMsg.includes('🏆 내 최고 기록: 18.42초! 너도 깨볼래?'), '카톡 공유 문구에 최고 기록·도전 문구 포함 확인');
+    assert.ok(renderNewRecordBanner({ isNewRecord: true, isBeatPrevious: false }).includes('🎉 최고 기록 달성!'));
+    assert.ok(renderNewRecordBanner({ isNewRecord: true, isBeatPrevious: true }).includes('🎉 신기록 경신!'));
+    assert.equal(renderNewRecordBanner({ isNewRecord: false }), '');
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = prevWindow;
+    }
+  }
 
   const rng = createRng('home-random-test');
   let prev = [];
@@ -487,10 +616,10 @@ console.log('\n=== 11. 메인 9종 카탈로그·랜덤 3종 추천·기존 6종
     }
     prev = picked;
   }
-  pass('메인 9종 카탈로그·랜덤 3종 중복 없음·기존 6종 localStorage 안전 병합 검증 통과');
+  pass('메인 9종 카탈로그·랜덤 3종·슬림 최고 기록 스토리지·레거시 마이그레이션·신기록 판정 통과');
 }
 
-console.log('\n=== 12. 프로덕션 OG·PWA·배포 설정·SW v5 프리캐시 무결성 검증 ===');
+console.log('\n=== 12. 프로덕션 OG·PWA·배포 설정·SW v6 프리캐시 무결성 검증 ===');
 {
   const ogDim = readPngDimensions(path.join(projectRoot, 'assets/og-image.png'));
   assert.equal(ogDim.width, 1200, 'og-image.png 너비는 1200px이어야 합니다');
@@ -576,7 +705,7 @@ console.log('\n=== 12. 프로덕션 OG·PWA·배포 설정·SW v5 프리캐시 �
 
   const swSrc = fs.readFileSync(path.join(projectRoot, 'sw.js'), 'utf8');
   assert.ok(swSrc.includes('CACHE_NAME'), 'sw.js 캐시 버전 키 누락');
-  assert.ok(swSrc.includes('simple-brain-games-v5'), 'sw.js 캐시 버전명 v5 확인');
+  assert.ok(swSrc.includes('simple-brain-games-v6'), 'sw.js 캐시 버전명 v6 확인');
   assert.ok(
     swSrc.includes('url.origin !== self.location.origin'),
     'sw.js 외부 도메인(cross-origin) 네트워크 통과 가드 누락'
@@ -669,7 +798,7 @@ console.log('\n=== 12. 프로덕션 OG·PWA·배포 설정·SW v5 프리캐시 �
     );
   }
 
-  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW v5 프리캐시·배포 설정 무결성 통과');
+  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW v6 프리캐시·배포 설정 무결성 통과');
 }
 
 console.log('\n=== 13. 전체 프로젝트 금기어 및 구 프로젝트명 잔여 0건 검사 ===');

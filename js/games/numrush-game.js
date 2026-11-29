@@ -1,7 +1,13 @@
 import { createRng, generateNewSeed, normalizeSeed, shuffle } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { loadState, markGameCompleted } from '../storage.js';
+import { loadState, saveBestRecord } from '../storage.js';
 
 export const NUMRUSH_TOTAL = 25;
 
@@ -103,13 +109,17 @@ export function mountNumrushGame({ container, seed, isChallenge, onExit, onState
           startTimeMs !== null ? Math.max(10, Math.round(performance.now() - startTimeMs)) : 10;
         completed = true;
         stopTimer();
-        sound.playComplete();
 
-        const { state, isNewBest } = markGameCompleted('numrush', 'classic', {
+        const { isNewRecord, previousBest, bestRecord } = saveBestRecord('numrush', 'classic', {
           ms: elapsedMs,
         });
-        const bestMs = state.records?.numrush?.classic?.bestMs ?? elapsedMs;
-        lastCompletionMeta = { isNewBest, bestMs };
+        if (isNewRecord) {
+          sound.playNewRecord();
+        } else {
+          sound.playComplete();
+        }
+        const bestMs = bestRecord?.bestMs ?? elapsedMs;
+        lastCompletionMeta = { isNewRecord, previousBest, bestRecord, bestMs };
         if (onStateUpdated) onStateUpdated();
         renderCompletion();
         return;
@@ -144,11 +154,30 @@ export function mountNumrushGame({ container, seed, isChallenge, onExit, onState
       game: 'numrush',
       seed: currentSeed,
     });
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
     const bestMs = lastCompletionMeta?.bestMs ?? elapsedMs;
+    const bestText = formatCentiseconds(bestMs);
+    const improvementText =
+      isNewRecord && prevBest
+        ? `이전 최고 ${formatCentiseconds(prevBest.bestMs)}보다 ${((prevBest.bestMs - bestMs) / 1000).toFixed(2)}초 단축했어요!`
+        : '';
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'숫자 순발력 1 to 25'를 ${formatCentiseconds(
-      elapsedMs
-    )} 만에 완주했어요! (${speedInfo.badge})\n같은 숫자 배치로 제 기록에 도전해 보세요!`;
+    const summaryText = buildBestRecordShareText({
+      gameTitle: '숫자 순발력 1 to 25',
+      resultLine: `를 ${formatCentiseconds(elapsedMs)} 만에 완주했어요! (${speedInfo.badge})`,
+      bestRecordText: bestText,
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: bestText,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -157,21 +186,20 @@ export function mountNumrushGame({ container, seed, isChallenge, onExit, onState
           <span class="game-seed-pill">배치 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">${speedInfo.badge}</div>
           <h2 class="celebration-title">1부터 25까지 ${formatCentiseconds(elapsedMs)} 클리어!</h2>
-          <p class="celebration-subtitle">
-            ${speedInfo.message}${lastCompletionMeta?.isNewBest ? ' 🎉 새 최고 기록 갱신!' : ''}
-          </p>
+          <p class="celebration-subtitle">${speedInfo.message}</p>
 
           <div class="result-stats-grid">
             <div class="result-stat">
               <span class="result-stat-label">이번 기록</span>
               <strong class="result-stat-value">${formatCentiseconds(elapsedMs)}</strong>
             </div>
-            <div class="result-stat">
-              <span class="result-stat-label">최고 기록</span>
-              <strong class="result-stat-value">${formatCentiseconds(bestMs)}</strong>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 기록</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
             <div class="result-stat">
               <span class="result-stat-label">실수 횟수</span>

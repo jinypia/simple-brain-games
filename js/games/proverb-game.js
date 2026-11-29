@@ -4,9 +4,15 @@ import {
   normalizeProverbMode,
 } from '../data/proverbs.js';
 import { generateNewSeed } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { markGameCompleted } from '../storage.js';
+import { saveBestRecord } from '../storage.js';
 
 const CHOICE_CIRCLES = ['①', '②', '③', '④'];
 
@@ -73,12 +79,16 @@ export function mountProverbGame({ container, level, seed, isChallenge, onExit, 
       render();
     } else {
       completed = true;
-      sound.playComplete();
-      const { isNewBest } = markGameCompleted('proverb', currentMode, {
+      const { isNewRecord, previousBest, bestRecord } = saveBestRecord('proverb', currentMode, {
         score,
         total: round.questions.length,
       });
-      lastCompletionMeta = { isNewBest };
+      if (isNewRecord) {
+        sound.playNewRecord();
+      } else {
+        sound.playComplete();
+      }
+      lastCompletionMeta = { isNewRecord, previousBest, bestRecord };
       if (onStateUpdated) onStateUpdated();
       render();
     }
@@ -102,7 +112,30 @@ export function mountProverbGame({ container, level, seed, isChallenge, onExit, 
       seed: currentSeed,
     });
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'속담 · 사자성어 빈칸 완성하기 (${round.config.label})'에서 ${total}문제 중 ${score}문제를 맞혀 '${grade.badge}' 등급을 받았어요!\n같이 풀어 보실래요?`;
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
+    const bestRec = lastCompletionMeta?.bestRecord || { bestScore: score, bestTotal: total };
+    const bestText = `${bestRec.bestScore}/${bestRec.bestTotal}점`;
+    const improvementText =
+      isNewRecord && prevBest
+        ? `이전 최고 ${prevBest.bestScore}/${prevBest.bestTotal}점보다 +${bestRec.bestScore - prevBest.bestScore}점 상승했어요!`
+        : '';
+
+    const summaryText = buildBestRecordShareText({
+      gameTitle: `속담 · 사자성어 (${round.config.label})`,
+      resultLine: `에서 ${total}문제 중 ${score}문제 정답 (${grade.badge})!`,
+      bestRecordText: bestText,
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: `${round.config.label} ${bestText}`,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -111,12 +144,11 @@ export function mountProverbGame({ container, level, seed, isChallenge, onExit, 
           <span class="game-seed-pill">문제 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">${grade.badge}</div>
           <h2 class="celebration-title">${total}문제 중 ${score}문제 정답!</h2>
-          <p class="celebration-subtitle">
-            ${grade.message}${lastCompletionMeta?.isNewBest ? ' 새 최고 점수예요!' : ''}
-          </p>
+          <p class="celebration-subtitle">${grade.message}</p>
 
           <div class="result-stats-grid">
             <div class="result-stat">
@@ -124,12 +156,12 @@ export function mountProverbGame({ container, level, seed, isChallenge, onExit, 
               <strong class="result-stat-value">${round.config.label}</strong>
             </div>
             <div class="result-stat">
-              <span class="result-stat-label">점수</span>
-              <strong class="result-stat-value">${score} / ${total}</strong>
+              <span class="result-stat-label">이번 점수</span>
+              <strong class="result-stat-value">${score} / ${total}점</strong>
             </div>
-            <div class="result-stat">
-              <span class="result-stat-label">오늘의 등급</span>
-              <strong class="result-stat-value">${grade.badge.replace(/^[^\s]+\s/, '')}</strong>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 기록</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
           </div>
 

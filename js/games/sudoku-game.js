@@ -6,9 +6,15 @@ import {
   normalizeSudokuLevel,
 } from '../data/sudoku.js';
 import { formatTime, generateNewSeed } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { markGameCompleted } from '../storage.js';
+import { saveBestRecord } from '../storage.js';
 
 export function mountSudokuGame({ container, level, seed, isChallenge, onExit, onStateUpdated }) {
   let currentLevel = normalizeSudokuLevel(level);
@@ -112,11 +118,15 @@ export function mountSudokuGame({ container, level, seed, isChallenge, onExit, o
     if (countRemaining() === 0) {
       completed = true;
       stopTimer();
-      sound.playComplete();
-      const { isNewBest } = markGameCompleted('sudoku', currentLevel, {
+      const { isNewRecord, previousBest, bestRecord } = saveBestRecord('sudoku', currentLevel, {
         seconds: elapsedSeconds,
       });
-      lastCompletionMeta = { isNewBest };
+      if (isNewRecord) {
+        sound.playNewRecord();
+      } else {
+        sound.playComplete();
+      }
+      lastCompletionMeta = { isNewRecord, previousBest, bestRecord };
       if (onStateUpdated) onStateUpdated();
       render();
     }
@@ -257,9 +267,30 @@ export function mountSudokuGame({ container, level, seed, isChallenge, onExit, o
       seed: currentSeed,
     });
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'큰글씨 쉬운 스도쿠 (${data.config.label})'를 ${formatTime(
-      elapsedSeconds
-    )} 만에 완성했어요!${hintsUsed > 0 ? ` (힌트 ${hintsUsed}회)` : ''}\n즐거운 하루 한 판 함께해 보세요!`;
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
+    const bestSeconds = lastCompletionMeta?.bestRecord?.bestSeconds ?? Math.max(1, elapsedSeconds);
+    const bestText = formatTime(bestSeconds);
+    const improvementText =
+      isNewRecord && prevBest
+        ? `이전 최고 ${formatTime(prevBest.bestSeconds)}보다 ${Math.max(1, prevBest.bestSeconds - bestSeconds)}초 단축했어요!`
+        : '';
+
+    const summaryText = buildBestRecordShareText({
+      gameTitle: `큰글씨 쉬운 스도쿠 (${data.config.label})`,
+      resultLine: `를 ${formatTime(elapsedSeconds)} 만에 완성했어요!${hintsUsed > 0 ? ` (힌트 ${hintsUsed}회)` : ''}`,
+      bestRecordText: `${data.config.label} ${bestText}`,
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: `${data.config.label} ${bestText}`,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -268,11 +299,12 @@ export function mountSudokuGame({ container, level, seed, isChallenge, onExit, o
           <span class="game-seed-pill">문제 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">🎉 참 잘하셨어요!</div>
           <h2 class="celebration-title">스도쿠를 멋지게 완성했어요!</h2>
           <p class="celebration-subtitle">
-            오늘의 스도쿠 도장이 쾅 찍혔습니다.${lastCompletionMeta?.isNewBest ? ' 새 최고 기록이에요!' : ''}
+            차분하게 숫자를 모두 채우셨어요!${isNewRecord ? ' 최고 기록 전당에 멋지게 올라갔어요.' : ' 다음엔 최고 기록 경신에 도전해 보세요!'}
           </p>
 
           <div class="result-stats-grid">
@@ -281,12 +313,12 @@ export function mountSudokuGame({ container, level, seed, isChallenge, onExit, o
               <strong class="result-stat-value">${data.config.label}</strong>
             </div>
             <div class="result-stat">
-              <span class="result-stat-label">걸린 시간</span>
+              <span class="result-stat-label">이번 기록</span>
               <strong class="result-stat-value">${formatTime(elapsedSeconds)}</strong>
             </div>
-            <div class="result-stat">
-              <span class="result-stat-label">힌트 사용</span>
-              <strong class="result-stat-value">${hintsUsed}회</strong>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 기록</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
           </div>
 

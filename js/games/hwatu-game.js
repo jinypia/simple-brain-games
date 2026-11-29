@@ -5,9 +5,15 @@ import {
   normalizeHwatuLevel,
 } from '../data/hwatu.js';
 import { formatTime, generateNewSeed } from '../prng.js';
-import { buildChallengeUrl, shareChallengeLink, shareGameResult } from '../share.js';
+import {
+  buildBestRecordShareText,
+  buildChallengeUrl,
+  renderNewRecordBanner,
+  shareChallengeLink,
+  shareGameResult,
+} from '../share.js';
 import { sound } from '../sound.js';
-import { markGameCompleted } from '../storage.js';
+import { saveBestRecord } from '../storage.js';
 
 export function mountHwatuGame({ container, level, seed, isChallenge, onExit, onStateUpdated }) {
   let currentLevel = normalizeHwatuLevel(level);
@@ -102,12 +108,16 @@ export function mountHwatuGame({ container, level, seed, isChallenge, onExit, on
       if (matchedIds.size === data.config.pairs) {
         completed = true;
         stopTimers();
-        sound.playComplete();
-        const { isNewBest } = markGameCompleted('hwatu', currentLevel, {
+        const { isNewRecord, previousBest, bestRecord } = saveBestRecord('hwatu', currentLevel, {
           seconds: elapsedSeconds,
           attempts,
         });
-        lastCompletionMeta = { isNewBest };
+        if (isNewRecord) {
+          sound.playNewRecord();
+        } else {
+          sound.playComplete();
+        }
+        lastCompletionMeta = { isNewRecord, previousBest, bestRecord };
         if (onStateUpdated) onStateUpdated();
       }
       render();
@@ -135,9 +145,38 @@ export function mountHwatuGame({ container, level, seed, isChallenge, onExit, on
       seed: currentSeed,
     });
 
-    const summaryText = `[반짝 두뇌 놀이터]\n'화투 그림 짝맞추기 (${data.config.label})'를 ${attempts}번 시도, ${formatTime(
-      elapsedSeconds
-    )} 만에 모두 맞혔어요!\n즐거운 기억력 훈련 함께해 보세요!`;
+    const isNewRecord = Boolean(lastCompletionMeta?.isNewRecord);
+    const prevBest = lastCompletionMeta?.previousBest || null;
+    const bestRec = lastCompletionMeta?.bestRecord || {
+      bestSeconds: Math.max(1, elapsedSeconds),
+      bestAttempts: attempts,
+    };
+    const bestText = `${formatTime(bestRec.bestSeconds)}${bestRec.bestAttempts ? ` · ${bestRec.bestAttempts}회` : ''}`;
+
+    let improvementText = '';
+    if (isNewRecord && prevBest) {
+      if (bestRec.bestSeconds < prevBest.bestSeconds) {
+        improvementText = `이전 최고 ${formatTime(prevBest.bestSeconds)}보다 ${prevBest.bestSeconds - bestRec.bestSeconds}초 단축했어요!`;
+      } else if (prevBest.bestAttempts && bestRec.bestAttempts < prevBest.bestAttempts) {
+        improvementText = `같은 시간에 시도 횟수를 ${prevBest.bestAttempts - bestRec.bestAttempts}회 줄였어요!`;
+      }
+    }
+
+    const summaryText = buildBestRecordShareText({
+      gameTitle: `화투 그림 짝맞추기 (${data.config.shortLabel})`,
+      resultLine: `를 ${attempts}번 시도, ${formatTime(elapsedSeconds)} 만에 모두 맞혔어요!`,
+      bestRecordText: `${data.config.shortLabel} ${bestText}`,
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      challengePrompt: '너도 깨볼래?',
+    });
+
+    const newRecordBannerHtml = renderNewRecordBanner({
+      isNewRecord,
+      isBeatPrevious: Boolean(prevBest),
+      improvementText,
+      currentBestText: `${data.config.shortLabel} ${bestText}`,
+    });
 
     container.innerHTML = `
       <section class="game-shell">
@@ -146,18 +185,15 @@ export function mountHwatuGame({ container, level, seed, isChallenge, onExit, on
           <span class="game-seed-pill">배치 번호 #${currentSeed}</span>
         </div>
 
-        <div class="celebration-card">
+        <div class="celebration-card ${isNewRecord ? 'is-new-record' : ''}">
+          ${newRecordBannerHtml}
           <div class="celebration-badge">🌸 모든 짝을 찾았어요!</div>
           <h2 class="celebration-title">화투 짝맞추기 대성공!</h2>
           <p class="celebration-subtitle">
-            오늘의 화투 짝맞추기 도장이 찍혔어요.${lastCompletionMeta?.isNewBest ? ' 새 최고 기록이에요!' : ''}
+            ${data.config.label}의 모든 짝을 정확하게 기억해 내셨어요!${isNewRecord ? ' 최고 기록 전당에 등록되었어요.' : ''}
           </p>
 
           <div class="result-stats-grid">
-            <div class="result-stat">
-              <span class="result-stat-label">난이도</span>
-              <strong class="result-stat-value">${data.config.shortLabel}</strong>
-            </div>
             <div class="result-stat">
               <span class="result-stat-label">시도 횟수</span>
               <strong class="result-stat-value">${attempts}회</strong>
@@ -165,6 +201,10 @@ export function mountHwatuGame({ container, level, seed, isChallenge, onExit, on
             <div class="result-stat">
               <span class="result-stat-label">걸린 시간</span>
               <strong class="result-stat-value">${formatTime(elapsedSeconds)}</strong>
+            </div>
+            <div class="result-stat is-best-stat">
+              <span class="result-stat-label">🏆 최고 기록</span>
+              <strong class="result-stat-value">${bestText}</strong>
             </div>
           </div>
 
