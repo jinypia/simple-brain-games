@@ -52,4 +52,4 @@ gh api -X POST repos/:owner/simple-brain-games/pages -f build_type=workflow
 
 1. 실제 배포 도메인(예: `https://simple-brain-games.pages.dev` 또는 `https://<아이디>.github.io/simple-brain-games`)이 확정되면 `index.html`의 `og:image`와 `twitter:image` 값을 절대 URL(`https://<배포도메인>/assets/og-image.png`)로 갱신하고 `sitemap.xml` / `robots.txt`의 도메인도 함께 맞춰 주세요.
 2. 카카오톡 공유 미리보기가 바로 반영되지 않을 경우 카카오 개발자 도구(OG 캐시 초기화)에서 URL을 한 번 갱신하면 고화질 1200×630 미리보기 카드가 즉시 표시됩니다.
-3. 스마트폰 브라우저에서 **홈 화면에 추가**를 누르면 아이콘(`두뇌놀이터`)으로 설치되어 오프라인에서도 3종 놀이를 그대로 즐길 수 있습니다.
+3. 스마트폰 브라우저에서 **홈 화면에 추가**를 누르면 아이콘(`두뇌놀이터`)으로 설치되어 오프라인에서도 인기 두뇌 놀이 6종을 그대로 즐길 수 있습니다.

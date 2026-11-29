@@ -16,6 +16,12 @@
   --accent-hwatu-hover: #991b1b;
   --accent-proverb: #23468c;
   --accent-proverb-hover: #1a356b;
+  --accent-choseong: #6d28d9;
+  --accent-choseong-hover: #5b21b6;
+  --accent-numrush: #c2410c;
+  --accent-numrush-hover: #9a3412;
+  --accent-color: #0f766e;
+  --accent-color-hover: #115e59;
   --accent-gold: #b45309;
   --accent-gold-bg: #fef3c7;
 
@@ -279,6 +285,44 @@ button:disabled {
   background-color: var(--accent-proverb-hover);
 }
 
+.btn-choseong {
+  background-color: var(--accent-choseong);
+  color: #ffffff;
+}
+
+.btn-choseong:hover:not(:disabled) {
+  background-color: var(--accent-choseong-hover);
+}
+
+.btn-numrush {
+  background-color: var(--accent-numrush);
+  color: #ffffff;
+}
+
+.btn-numrush:hover:not(:disabled) {
+  background-color: var(--accent-numrush-hover);
+}
+
+.btn-color {
+  background-color: var(--accent-color);
+  color: #ffffff;
+}
+
+.btn-color:hover:not(:disabled) {
+  background-color: var(--accent-color-hover);
+}
+
+.btn-shuffle {
+  background-color: var(--accent-gold-bg);
+  border-color: var(--accent-gold);
+  color: #78350f;
+  width: 100%;
+}
+
+.btn-shuffle:hover:not(:disabled) {
+  background-color: #fde68a;
+}
+
 .btn-outline {
   background-color: var(--bg-card);
   border-color: var(--ink-primary);
@@ -396,6 +440,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 12px;
   font-size: 0.92rem;
 }
@@ -403,6 +448,7 @@ button:disabled {
 .stamps-counter {
   font-weight: 800;
   color: var(--accent-primary);
+  white-space: nowrap;
 }
 
 .stamps-grid {
@@ -481,6 +527,12 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.games-section-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .games-section-header h2 {
   margin: 0 0 4px;
   font-size: 1.18rem;
@@ -522,10 +574,48 @@ button:disabled {
   border-left-color: var(--accent-proverb);
 }
 
+.card-choseong {
+  border-left-color: var(--accent-choseong);
+}
+
+.card-numrush {
+  border-left-color: var(--accent-numrush);
+}
+
+.card-color {
+  border-left-color: var(--accent-color);
+}
+
 .game-card-head {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+.game-card-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.game-card-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.done-today-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: var(--success-bg);
+  border: 1.5px solid var(--success-border);
+  color: var(--success-ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .game-card-icon {
@@ -545,7 +635,6 @@ button:disabled {
   font-size: 0.78rem;
   font-weight: 800;
   color: var(--ink-secondary);
-  margin-bottom: 2px;
 }
 
 .game-card-title {
@@ -568,6 +657,112 @@ button:disabled {
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--ink-primary);
+}
+
+.all-games-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.all-games-toggle-btn {
+  justify-content: space-between;
+  padding: 14px 18px;
+}
+
+.toggle-chevron {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.all-games-panel {
+  background-color: var(--bg-card);
+  border: 2px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 16px 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.all-games-panel[hidden] {
+  display: none;
+}
+
+.all-games-panel-desc {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.all-games-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.all-game-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-soft);
+  border-left-width: 6px;
+  background-color: var(--bg-page);
+}
+
+.all-game-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.all-game-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background-color: var(--bg-warm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.all-game-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.all-game-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.all-game-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.all-game-record {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.all-game-play-btn {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  white-space: nowrap;
 }
 
 /* ================= 게임 공통 레이아웃 ================= */
@@ -1299,6 +1494,273 @@ button:disabled {
   opacity: 1;
 }
 
+/* ================= 게임 4: 초성 퀴즈 ================= */
+
+.progress-fill-choseong {
+  background-color: var(--accent-choseong);
+}
+
+.quiz-card-choseong {
+  border-color: var(--accent-choseong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.quiz-type-badge.is-choseong {
+  background-color: #f3e8ff;
+  color: var(--accent-choseong);
+  margin-bottom: 0;
+}
+
+.choseong-tiles-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.choseong-tile {
+  width: 72px;
+  height: 76px;
+  border-radius: 16px;
+  border: 3px solid var(--accent-choseong);
+  background-color: #faf5ff;
+  color: var(--accent-choseong);
+  font-size: 2.05rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(109, 40, 217, 0.14);
+}
+
+.choseong-tile.is-revealed {
+  border-color: var(--success-border);
+  background-color: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.choseong-hint-btn {
+  padding: 10px 18px;
+  font-size: 0.9rem;
+}
+
+.choseong-hint-box {
+  margin: 0;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-gold-bg);
+  border: 2px solid #f59e0b;
+  color: #78350f;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.choice-btn-choseong:hover:not(:disabled) {
+  border-color: var(--accent-choseong);
+  background-color: #faf5ff;
+}
+
+/* ================= 게임 5: 숫자 순발력 1 to 25 ================= */
+
+.progress-fill-numrush {
+  background-color: var(--accent-numrush);
+}
+
+.numrush-target-banner {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 3px solid var(--accent-numrush);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.numrush-target-label {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #7c2d12;
+}
+
+.numrush-target-badge {
+  min-width: 72px;
+  height: 56px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background-color: var(--accent-numrush);
+  color: #ffffff;
+  font-size: 1.8rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.numrush-board-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.numrush-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-card);
+  border: 2px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
+}
+
+.numrush-tile {
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid var(--accent-numrush);
+  background-color: #fffdf7;
+  color: var(--ink-primary);
+  font-size: clamp(1.1rem, 5.2vw, 1.55rem);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.08s ease, background-color 0.14s ease, opacity 0.16s ease;
+}
+
+.numrush-tile:hover:not(:disabled) {
+  background-color: #ffedd5;
+}
+
+.numrush-tile:active:not(:disabled) {
+  transform: scale(0.94);
+  background-color: var(--accent-numrush);
+  color: #ffffff;
+}
+
+.numrush-tile.is-cleared {
+  border-color: #d6ccc2;
+  background-color: #f3ede2;
+  color: #a39a8e;
+  opacity: 0.45;
+}
+
+.numrush-tile.is-cleared::after {
+  content: '✓';
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  color: var(--success-border);
+}
+
+/* ================= 게임 6: 다른 색깔 찾기 ================= */
+
+.color-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress-fill-color {
+  background-color: var(--accent-color);
+  transition: width 0.1s linear;
+}
+
+.progress-fill-color.is-urgent {
+  background-color: var(--error-border);
+}
+
+[data-color-timer].is-urgent {
+  color: var(--error-ink);
+}
+
+.color-board-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.color-grid {
+  display: grid;
+  width: 100%;
+  max-width: 430px;
+  aspect-ratio: 1 / 1;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-card);
+  border: 2px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
+}
+
+.color-grid-5,
+.color-grid-6 {
+  gap: 6px;
+}
+
+.color-tile {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform 0.08s ease;
+}
+
+.color-grid-5 .color-tile,
+.color-grid-6 .color-tile {
+  border-radius: 8px;
+}
+
+.color-tile:active {
+  transform: scale(0.95);
+}
+
+@keyframes tile-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.is-shake {
+  animation: tile-shake 0.34s ease;
+  box-shadow: inset 0 0 0 3px var(--error-border);
+}
+
 /* ================= 태블릿 / 데스크톱 반응형 ================= */
 
 @media (min-width: 640px) {
@@ -1316,6 +1778,17 @@ button:disabled {
     justify-content: flex-end;
   }
 
+  .games-section-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .btn-shuffle {
+    width: auto;
+    white-space: nowrap;
+  }
+
   .choices-list {
     grid-template-columns: 1fr 1fr;
   }
@@ -1328,6 +1801,19 @@ button:disabled {
   .sudoku-size-9 .sudoku-cell {
     font-size: 1.32rem;
     min-height: 52px;
+  }
+}
+
+@media (max-width: 480px) {
+  .status-pill {
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    padding: 8px 6px;
+    font-size: 0.82rem;
   }
 }
 
@@ -1346,5 +1832,25 @@ button:disabled {
 
   .hwatu-label {
     font-size: 0.66rem;
+  }
+
+  .choseong-tile {
+    width: 60px;
+    height: 64px;
+    font-size: 1.7rem;
+  }
+
+  .numrush-grid {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .color-grid {
+    padding: 8px;
+  }
+
+  .color-topbar-actions .btn {
+    padding: 10px 10px;
+    font-size: 0.82rem;
   }
 }

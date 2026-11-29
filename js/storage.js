@@ -2,6 +2,19 @@ import { getTodayKey } from './prng.js';
 
 const STORAGE_KEY = 'banjjak_brain_playground_v1';
 
+export const ALL_GAME_KEYS = ['sudoku', 'hwatu', 'proverb', 'choseong', 'numrush', 'color'];
+
+function createEmptyCompleted() {
+  return {
+    sudoku: false,
+    hwatu: false,
+    proverb: false,
+    choseong: false,
+    numrush: false,
+    color: false,
+  };
+}
+
 const DEFAULT_STATE = {
   settings: {
     fontSize: 'normal', // 'normal' | 'large' | 'xlarge'
@@ -15,11 +28,8 @@ const DEFAULT_STATE = {
   },
   daily: {
     date: null,
-    completed: {
-      sudoku: false,
-      hwatu: false,
-      proverb: false,
-    },
+    completed: createEmptyCompleted(),
+    completedOrder: [],
   },
   records: {
     sudoku: {
@@ -30,6 +40,15 @@ const DEFAULT_STATE = {
     },
     proverb: {
       // mode: { bestScore, bestTotal, plays }
+    },
+    choseong: {
+      // mode: { bestScore, bestTotal, bestSeconds, plays }
+    },
+    numrush: {
+      // classic: { bestMs, plays }
+    },
+    color: {
+      // classic: { bestStage, bestAccuracy, plays }
     },
   },
 };
@@ -50,7 +69,22 @@ function getYesterdayKey(todayKey) {
 }
 
 function mergeState(saved) {
-  const merged = {
+  const completed = {
+    ...createEmptyCompleted(),
+    ...(saved?.daily?.completed || {}),
+  };
+
+  const savedOrder = Array.isArray(saved?.daily?.completedOrder)
+    ? saved.daily.completedOrder.filter((k) => ALL_GAME_KEYS.includes(k) && completed[k])
+    : [];
+  const completedOrder = [...new Set(savedOrder)];
+  for (const key of ALL_GAME_KEYS) {
+    if (completed[key] && !completedOrder.includes(key)) {
+      completedOrder.push(key);
+    }
+  }
+
+  return {
     settings: {
       ...DEFAULT_STATE.settings,
       ...(saved?.settings || {}),
@@ -64,25 +98,27 @@ function mergeState(saved) {
     },
     daily: {
       date: saved?.daily?.date || null,
-      completed: {
-        ...DEFAULT_STATE.daily.completed,
-        ...(saved?.daily?.completed || {}),
-      },
+      completed,
+      completedOrder,
     },
     records: {
       sudoku: { ...(saved?.records?.sudoku || {}) },
       hwatu: { ...(saved?.records?.hwatu || {}) },
       proverb: { ...(saved?.records?.proverb || {}) },
+      choseong: { ...(saved?.records?.choseong || {}) },
+      numrush: { ...(saved?.records?.numrush || {}) },
+      color: { ...(saved?.records?.color || {}) },
     },
   };
-  return merged;
 }
 
 export function loadState() {
   let saved = null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    saved = raw ? safeParse(raw) : null;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      saved = raw ? safeParse(raw) : null;
+    }
   } catch {
     saved = null;
   }
@@ -95,11 +131,8 @@ export function loadState() {
   if (state.daily.date !== today) {
     state.daily = {
       date: today,
-      completed: {
-        sudoku: false,
-        hwatu: false,
-        proverb: false,
-      },
+      completed: createEmptyCompleted(),
+      completedOrder: [],
     };
   }
 
@@ -121,7 +154,9 @@ export function loadState() {
 
 export function saveState(state) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
   } catch {
     // 저장 공간 부족 또는 사생활 보호 모드일 때 조용히 무시
   }
@@ -144,10 +179,17 @@ export function markGameCompleted(gameKey, levelKey, result) {
   if (state.daily.date !== today) {
     state.daily = {
       date: today,
-      completed: { sudoku: false, hwatu: false, proverb: false },
+      completed: createEmptyCompleted(),
+      completedOrder: [],
     };
   }
-  state.daily.completed[gameKey] = true;
+
+  if (ALL_GAME_KEYS.includes(gameKey)) {
+    state.daily.completed[gameKey] = true;
+    if (!state.daily.completedOrder.includes(gameKey)) {
+      state.daily.completedOrder.push(gameKey);
+    }
+  }
 
   if (!state.attendance.completedDates.includes(today)) {
     state.attendance.completedDates.push(today);
@@ -158,7 +200,7 @@ export function markGameCompleted(gameKey, levelKey, result) {
   state.attendance.lastCompletedDate = today;
 
   let isNewBest = false;
-  const lvl = String(levelKey);
+  const lvl = String(levelKey || 'classic');
 
   if (gameKey === 'sudoku') {
     const prev = state.records.sudoku[lvl] || { bestSeconds: null, plays: 0 };
@@ -193,13 +235,70 @@ export function markGameCompleted(gameKey, levelKey, result) {
     }
     prev.plays += 1;
     state.records.proverb[lvl] = prev;
+  } else if (gameKey === 'choseong') {
+    const prev = state.records.choseong[lvl] || {
+      bestScore: null,
+      bestTotal: 10,
+      bestSeconds: null,
+      plays: 0,
+    };
+    const score = Math.max(0, Math.floor(result.score || 0));
+    const total = Math.max(1, Math.floor(result.total || 10));
+    const secs = Math.max(1, Math.floor(result.seconds || 0));
+    if (
+      prev.bestScore === null ||
+      score > prev.bestScore ||
+      (score === prev.bestScore && (prev.bestSeconds === null || secs < prev.bestSeconds))
+    ) {
+      prev.bestScore = score;
+      prev.bestTotal = total;
+      prev.bestSeconds = secs;
+      isNewBest = true;
+    }
+    prev.plays += 1;
+    state.records.choseong[lvl] = prev;
+  } else if (gameKey === 'numrush') {
+    const prev = state.records.numrush[lvl] || { bestMs: null, plays: 0 };
+    const ms = Math.max(10, Math.round(result.ms || 0));
+    if (prev.bestMs === null || ms < prev.bestMs) {
+      prev.bestMs = ms;
+      isNewBest = true;
+    }
+    prev.plays += 1;
+    state.records.numrush[lvl] = prev;
+  } else if (gameKey === 'color') {
+    const prev = state.records.color[lvl] || { bestStage: null, bestAccuracy: null, plays: 0 };
+    const stage = Math.max(0, Math.floor(result.stage || 0));
+    const accuracy = Math.max(0, Math.min(100, Math.round(result.accuracy || 0)));
+    if (
+      prev.bestStage === null ||
+      stage > prev.bestStage ||
+      (stage === prev.bestStage && (prev.bestAccuracy === null || accuracy > prev.bestAccuracy))
+    ) {
+      prev.bestStage = stage;
+      prev.bestAccuracy = accuracy;
+      isNewBest = true;
+    }
+    prev.plays += 1;
+    state.records.color[lvl] = prev;
   }
 
   saveState(state);
   return { state, isNewBest };
 }
 
+export function getDailyCompletedGames(state) {
+  const c = state?.daily?.completed || {};
+  const order = Array.isArray(state?.daily?.completedOrder) ? state.daily.completedOrder : [];
+  const result = order.filter((k) => ALL_GAME_KEYS.includes(k) && c[k]);
+  for (const key of ALL_GAME_KEYS) {
+    if (c[key] && !result.includes(key)) {
+      result.push(key);
+    }
+  }
+  return result;
+}
+
 export function getDailyCompletedCount(state) {
-  const c = state.daily.completed;
-  return (c.sudoku ? 1 : 0) + (c.hwatu ? 1 : 0) + (c.proverb ? 1 : 0);
+  return getDailyCompletedGames(state).length;
 }

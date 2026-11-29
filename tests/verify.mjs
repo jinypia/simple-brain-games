@@ -12,6 +12,14 @@ import {
 } from '../js/data/sudoku.js';
 import { HWATU_CARDS, HWATU_LEVELS, generateHwatuDeck } from '../js/data/hwatu.js';
 import { PROVERB_DATA, PROVERB_MODES, generateProverbRound } from '../js/data/proverbs.js';
+import { CHOSEONG_DATA, CHOSEONG_MODES, generateChoseongRound } from '../js/data/choseong.js';
+import {
+  NUMRUSH_TOTAL,
+  formatCentiseconds,
+  generateNumrushBoard,
+} from '../js/games/numrush-game.js';
+import { generateColorStage, getColorGridSize } from '../js/games/color-game.js';
+import { GAME_CATALOG, pickRandomFeaturedGames } from '../js/app.js';
 import { createRng, shuffle } from '../js/prng.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -32,6 +40,25 @@ function readPngDimensions(filePath) {
   const width = buf.readUInt32BE(16);
   const height = buf.readUInt32BE(20);
   return { width, height, bytes: buf.length };
+}
+
+const CHOSEONG_TABLE = [
+  'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ',
+  'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+];
+
+function extractHangulInitials(word) {
+  let out = '';
+  for (const ch of word) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0xac00 && code <= 0xd7a3) {
+      const idx = Math.floor((code - 0xac00) / 588);
+      out += CHOSEONG_TABLE[idx];
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
 console.log('=== 1. 시드 PRNG 결정론적 동일성 검증 ===');
@@ -189,7 +216,143 @@ console.log('\n=== 4. 속담·사자성어 데이터 무결성 및 시드 추출
   );
 }
 
-console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===');
+console.log('\n=== 5. 신규 게임 4: 초성 퀴즈 60문항+ 무결성 및 시드 추출 검증 ===');
+{
+  assert.ok(CHOSEONG_DATA.length >= 60, `초성 퀴즈는 60문항 이상이어야 함 (현재 ${CHOSEONG_DATA.length})`);
+  const categories = new Set(CHOSEONG_DATA.map((x) => x.category));
+  assert.ok(categories.size >= 6, `초성 퀴즈 카테고리는 6개 이상이어야 함 (현재 ${categories.size})`);
+
+  const seenIds = new Set();
+  const seenAnswers = new Set();
+
+  for (const item of CHOSEONG_DATA) {
+    assert.ok(item.id && !seenIds.has(item.id), `중복 초성 문항 ID: ${item.id}`);
+    seenIds.add(item.id);
+    assert.ok(item.answer && !seenAnswers.has(item.answer), `중복 초성 정답: ${item.answer} (${item.id})`);
+    seenAnswers.add(item.answer);
+
+    const computedInitials = extractHangulInitials(item.answer);
+    assert.equal(
+      item.initials,
+      computedInitials,
+      `초성 불일치: ${item.id} (${item.answer}) -> 기대 ${computedInitials}, 실제 ${item.initials}`
+    );
+
+    assert.ok(Array.isArray(item.choices) && item.choices.length === 4, `선택지 4개 필수: ${item.id}`);
+    assert.equal(new Set(item.choices).size, 4, `선택지 중복 발생: ${item.id}`);
+    assert.ok(
+      Number.isInteger(item.answerIndex) && item.answerIndex >= 0 && item.answerIndex <= 3,
+      `정답 인덱스 오류: ${item.id}`
+    );
+    assert.equal(
+      item.choices[item.answerIndex],
+      item.answer,
+      `choices[answerIndex]와 answer 불일치: ${item.id}`
+    );
+    assert.ok(typeof item.hint === 'string' && item.hint.trim().length >= 8, `힌트 누락: ${item.id}`);
+  }
+
+  for (const mode of Object.keys(CHOSEONG_MODES)) {
+    const rA = generateChoseongRound(mode, '20261129');
+    const rB = generateChoseongRound(mode, '20261129');
+    assert.equal(rA.questions.length, 10, `초성 모드 ${mode}는 10문제여야 합니다`);
+    assert.deepEqual(
+      rA.questions.map((q) => q.id),
+      rB.questions.map((q) => q.id),
+      `초성 모드 ${mode} 같은 시드 추출 불일치`
+    );
+    assert.equal(new Set(rA.questions.map((q) => q.id)).size, 10, `초성 모드 ${mode} 라운드 중복`);
+  }
+
+  pass(
+    `초성 퀴즈 ${categories.size}개 카테고리 총 ${CHOSEONG_DATA.length}문항 초성 일치·무결성 및 시드 추출 통과`
+  );
+}
+
+console.log('\n=== 6. 신규 게임 5: 숫자 순발력 1 to 25 시드 결정론성 검증 ===');
+{
+  const bA = generateNumrushBoard('20261129');
+  const bB = generateNumrushBoard('20261129');
+  const bC = generateNumrushBoard('20261130');
+
+  assert.equal(bA.numbers.length, NUMRUSH_TOTAL, '5×5 보드는 25칸이어야 합니다');
+  assert.deepEqual(bA.numbers, bB.numbers, '같은 시드는 동일한 1~25 배치를 반환해야 합니다');
+  assert.notDeepEqual(bA.numbers, bC.numbers, '다른 시드는 다른 1~25 배치를 반환해야 합니다');
+
+  const sorted = [...bA.numbers].sort((a, b) => a - b);
+  const expected = Array.from({ length: 25 }, (_, i) => i + 1);
+  assert.deepEqual(sorted, expected, '1부터 25까지 빠짐없이 정확히 1개씩 포함되어야 합니다');
+
+  assert.equal(formatCentiseconds(0), '00.00초');
+  assert.equal(formatCentiseconds(5230), '05.23초');
+  assert.equal(formatCentiseconds(18420), '18.42초');
+  pass('숫자 순발력 1 to 25 (5×5) 시드 결정론성·1~25 완전성·시간 포맷 통과');
+}
+
+console.log('\n=== 7. 신규 게임 6: 다른 색깔 찾기 단계별 그리드·타깃 결정론성 검증 ===');
+{
+  const expectedGridMap = [
+    [1, 2],
+    [2, 2],
+    [3, 3],
+    [5, 3],
+    [6, 4],
+    [10, 4],
+    [11, 5],
+    [16, 5],
+    [17, 6],
+    [25, 6],
+  ];
+  for (const [stage, expectedGrid] of expectedGridMap) {
+    assert.equal(
+      getColorGridSize(stage),
+      expectedGrid,
+      `${stage}단계 그리드는 ${expectedGrid}×${expectedGrid}여야 합니다`
+    );
+    const sA = generateColorStage(stage, '20261129');
+    const sB = generateColorStage(stage, '20261129');
+    assert.deepEqual(sA, sB, `다른 색깔 찾기 ${stage}단계 시드 결정론성 불일치`);
+    assert.equal(sA.tileCount, expectedGrid * expectedGrid);
+    assert.ok(sA.targetIndex >= 0 && sA.targetIndex < sA.tileCount, `타깃 인덱스 범위 오류: ${stage}단계`);
+    assert.notEqual(sA.baseColor, sA.targetColor, `기본 색과 정답 색이 같으면 안 됩니다: ${stage}단계`);
+  }
+  const diffSeedA = generateColorStage(6, 'seed-alpha');
+  const diffSeedB = generateColorStage(6, 'seed-beta');
+  assert.notEqual(
+    `${diffSeedA.targetIndex}:${diffSeedA.baseColor}`,
+    `${diffSeedB.targetIndex}:${diffSeedB.baseColor}`,
+    '다른 시드는 다른 컬러 스테이지를 생성해야 합니다'
+  );
+  pass('다른 색깔 찾기 2×2~6×6 단계별 확대 및 시드 결정론성 통과');
+}
+
+console.log('\n=== 8. 메인 6종 중 랜덤 3종 추천(중복 없음·셔플 변경) 검증 ===');
+{
+  assert.equal(GAME_CATALOG.length, 6, '전체 게임 카탈로그는 정확히 6종이어야 합니다');
+  const validKeys = new Set(GAME_CATALOG.map((g) => g.key));
+  for (const expectedKey of ['sudoku', 'hwatu', 'proverb', 'choseong', 'numrush', 'color']) {
+    assert.ok(validKeys.has(expectedKey), `게임 카탈로그 누락: ${expectedKey}`);
+  }
+
+  const rng = createRng('home-random-test');
+  let prev = [];
+  for (let i = 0; i < 50; i += 1) {
+    const picked = pickRandomFeaturedGames(Array.from(validKeys), 3, prev, rng);
+    assert.equal(picked.length, 3, '추천 게임은 항상 3종이어야 합니다');
+    assert.equal(new Set(picked).size, 3, '추천 게임 3종에 중복이 없어야 합니다');
+    for (const key of picked) {
+      assert.ok(validKeys.has(key), `유효하지 않은 게임 키: ${key}`);
+    }
+    if (prev.length === 3) {
+      const sameSet = picked.every((k) => prev.includes(k));
+      assert.equal(sameSet, false, '다시 추천받기 시 이전 3종 조합과 달라야 합니다');
+    }
+    prev = picked;
+  }
+  pass('메인 6종 카탈로그 및 랜덤 3종 중복 없음·재셔플 변경 보장 검증 통과');
+}
+
+console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 무결성 검증 ===');
 {
   const ogDim = readPngDimensions(path.join(projectRoot, 'assets/og-image.png'));
   assert.equal(ogDim.width, 1200, 'og-image.png 너비는 1200px이어야 합니다');
@@ -217,6 +380,7 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.background_color, '#FFFDF7');
   assert.equal(manifest.theme_color, '#1B6B4A');
+  assert.ok(manifest.description.includes('6종'), 'manifest.webmanifest에 6종 안내 포함 확인');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   for (const icon of manifest.icons) {
     const rel = icon.src.replace(/^\.\//, '');
@@ -241,6 +405,7 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     'ko_KR',
     'twitter:card',
     'summary_large_image',
+    '6종',
     'https://jinypia.github.io/simple-brain-games/',
     'https://jinypia.github.io/simple-brain-games/assets/og-image.png',
     './assets/favicon.svg',
@@ -273,13 +438,21 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
 
   const swSrc = fs.readFileSync(path.join(projectRoot, 'sw.js'), 'utf8');
   assert.ok(swSrc.includes('CACHE_NAME'), 'sw.js 캐시 버전 키 누락');
-  assert.ok(swSrc.includes('simple-brain-games-v3'), 'sw.js 캐시 버전명 확인');
+  assert.ok(swSrc.includes('simple-brain-games-v4'), 'sw.js 캐시 버전명 v4 확인');
   assert.ok(
     swSrc.includes('url.origin !== self.location.origin'),
     'sw.js 외부 도메인(cross-origin) 네트워크 통과 가드 누락'
   );
   const precacheMatches = [...swSrc.matchAll(/'(\.\/[^']+)'/g)].map((m) => m[1]);
-  assert.ok(precacheMatches.length >= 15, 'sw.js 프리캐시 목록 부족');
+  assert.ok(precacheMatches.length >= 23, `sw.js 프리캐시 목록 부족 (현재 ${precacheMatches.length})`);
+  for (const newMod of [
+    './js/data/choseong.js',
+    './js/games/choseong-game.js',
+    './js/games/numrush-game.js',
+    './js/games/color-game.js',
+  ]) {
+    assert.ok(precacheMatches.includes(newMod), `sw.js 프리캐시에 신규 모듈 누락: ${newMod}`);
+  }
   for (const entry of precacheMatches) {
     if (entry === './') continue;
     const rel = entry.replace(/^\.\//, '');
@@ -325,6 +498,10 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
       'assets/icon-512.png',
       'css/styles.css',
       'js/app.js',
+      'js/data/choseong.js',
+      'js/games/choseong-game.js',
+      'js/games/numrush-game.js',
+      'js/games/color-game.js',
     ]) {
       assert.ok(fs.existsSync(path.join(distDir, mustHave)), `dist/ 필수 파일 누락: ${mustHave}`);
     }
@@ -348,10 +525,10 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     );
   }
 
-  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW 프리캐시·배포 설정 무결성 통과');
+  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW v4 프리캐시·배포 설정 무결성 통과');
 }
 
-console.log('\n=== 6. 전체 프로젝트 금기어 및 구 프로젝트명 잔여 0건 검사 ===');
+console.log('\n=== 10. 전체 프로젝트 금기어 및 구 프로젝트명 잔여 0건 검사 ===');
 {
   const blockedWords = [
     String.fromCharCode(0xce58, 0xb9e4),

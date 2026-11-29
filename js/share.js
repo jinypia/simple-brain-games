@@ -19,12 +19,16 @@ export function showToast(message, durationMs = 3600) {
   }, durationMs);
 }
 
-export function buildChallengeUrl({ game, level, seed }) {
+export function buildChallengeUrl({ game, level, mode, seed }) {
   const url = new URL(window.location.href);
   url.search = '';
   url.hash = '';
   url.searchParams.set('game', String(game));
-  url.searchParams.set('level', String(level));
+  if (mode !== undefined && mode !== null && String(mode) !== '') {
+    url.searchParams.set('mode', String(mode));
+  } else if (level !== undefined && level !== null && String(level) !== '') {
+    url.searchParams.set('level', String(level));
+  }
   url.searchParams.set('seed', String(seed));
   return url.toString();
 }
@@ -86,8 +90,8 @@ export async function shareGameResult({ title, summaryText, challengeUrl }) {
   return { method: 'manual', copiedText: fullText };
 }
 
-export async function shareChallengeLink({ game, level, seed }) {
-  const challengeUrl = buildChallengeUrl({ game, level, seed });
+export async function shareChallengeLink({ game, level, mode, seed }) {
+  const challengeUrl = buildChallengeUrl({ game, level, mode, seed });
   const copied = await copyTextToClipboard(challengeUrl);
   if (copied) {
     showToast('복사되었습니다! 카카오톡 대화창에 붙여넣기 하세요');

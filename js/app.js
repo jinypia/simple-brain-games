@@ -1,21 +1,136 @@
+import { mountChoseongGame } from './games/choseong-game.js';
+import { mountColorGame } from './games/color-game.js';
 import { mountHwatuGame } from './games/hwatu-game.js';
+import { formatCentiseconds, mountNumrushGame } from './games/numrush-game.js';
 import { mountProverbGame } from './games/proverb-game.js';
 import { mountSudokuGame } from './games/sudoku-game.js';
 import { formatTime, getTodaySeed } from './prng.js';
 import { sound } from './sound.js';
-import { getDailyCompletedCount, loadState, updateSettings } from './storage.js';
+import {
+  getDailyCompletedCount,
+  getDailyCompletedGames,
+  loadState,
+  updateSettings,
+} from './storage.js';
 
 const FONT_SIZES = ['normal', 'large', 'xlarge'];
-const VALID_GAMES = new Set(['sudoku', 'hwatu', 'proverb']);
+const FEATURED_COUNT = 3;
 
-let appState = loadState();
+export const GAME_CATALOG = [
+  {
+    key: 'sudoku',
+    title: '큰글씨 쉬운 스도쿠',
+    shortTitle: '스도쿠',
+    icon: '🔢',
+    tag: '두뇌 깨우기 · 숫자 놀이',
+    desc: '시원한 큰 숫자로 4×4 쉬움부터 6×6, 9×9까지 차근차근 빈칸을 채워 보세요.',
+    defaultLevel: '4',
+    cardClass: 'card-sudoku',
+    btnClass: 'btn-primary',
+  },
+  {
+    key: 'hwatu',
+    title: '화투 그림 짝맞추기',
+    shortTitle: '화투 짝맞추기',
+    icon: '🌸',
+    tag: '즐거운 기억력 훈련',
+    desc: '정겨운 민화투 그림과 큰 이름표를 보며 같은 그림 짝을 찾아 뒤집어 보세요.',
+    defaultLevel: '8',
+    cardClass: 'card-hwatu',
+    btnClass: 'btn-hwatu',
+  },
+  {
+    key: 'proverb',
+    title: '속담 · 사자성어 빈칸 완성하기',
+    shortTitle: '속담·사자성어',
+    icon: '📖',
+    tag: '우리말 지혜 퀴즈',
+    desc: '친숙한 속담과 사자성어 빈칸을 채우고, 친절한 뜻풀이도 함께 읽어 보세요.',
+    defaultLevel: 'mixed',
+    cardClass: 'card-proverb',
+    btnClass: 'btn-proverb',
+  },
+  {
+    key: 'choseong',
+    title: '초성 퀴즈',
+    shortTitle: '초성 퀴즈',
+    icon: '🔤',
+    tag: '말랑말랑 어휘 퀴즈',
+    desc: '주제와 커다란 초성 글자를 보고 친숙한 우리말 단어를 맞혀 보세요.',
+    defaultLevel: 'all',
+    cardClass: 'card-choseong',
+    btnClass: 'btn-choseong',
+  },
+  {
+    key: 'numrush',
+    title: '숫자 순발력 1 to 25',
+    shortTitle: '숫자 1 to 25',
+    icon: '⚡',
+    tag: '짜릿한 순발력 대결',
+    desc: '5×5 판에 섞인 1부터 25까지 순서대로 빠르게 눌러 내 최고 기록에 도전해 보세요.',
+    defaultLevel: 'classic',
+    cardClass: 'card-numrush',
+    btnClass: 'btn-numrush',
+  },
+  {
+    key: 'color',
+    title: '다른 색깔 찾기',
+    shortTitle: '다른 색깔 찾기',
+    icon: '🎨',
+    tag: '시각 집중력 도전',
+    desc: '45초 동안 살짝 다른 색깔 칸 하나를 찾아 단계를 높여 가는 집중력 놀이예요.',
+    defaultLevel: 'classic',
+    cardClass: 'card-color',
+    btnClass: 'btn-color',
+  },
+];
+
+const GAME_MAP = new Map(GAME_CATALOG.map((g) => [g.key, g]));
+const ALL_KEYS = GAME_CATALOG.map((g) => g.key);
+const VALID_GAMES = new Set(ALL_KEYS);
+
+export function pickRandomFeaturedGames(
+  allKeys = ALL_KEYS,
+  count = FEATURED_COUNT,
+  previousKeys = [],
+  rng = Math.random
+) {
+  const uniqueKeys = [...new Set(allKeys)];
+  const targetCount = Math.min(count, uniqueKeys.length);
+  const prevSet = new Set(previousKeys);
+  const hasComparablePrev = prevSet.size === targetCount && uniqueKeys.length > targetCount;
+
+  const isSameSet = (picked) =>
+    picked.length === prevSet.size && picked.every((k) => prevSet.has(k));
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const arr = [...uniqueKeys];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    const picked = arr.slice(0, targetCount);
+    if (!hasComparablePrev || !isSameSet(picked)) {
+      return picked;
+    }
+  }
+
+  // 결정론적 폴백: 이전 조합에 없던 항목을 최소 1개 포함
+  const notInPrev = uniqueKeys.filter((k) => !prevSet.has(k));
+  const inPrev = uniqueKeys.filter((k) => prevSet.has(k));
+  return [...notInPrev.slice(0, 1), ...inPrev.slice(0, targetCount - 1)];
+}
+
+let appState = null;
 let activeDestroy = null;
 let currentRoute = { view: 'home' };
+let featuredGameKeys = [];
+let allGamesExpanded = false;
 
-const appRoot = document.getElementById('app-main');
-const brandHomeBtn = document.getElementById('brand-home-btn');
-const soundToggleBtn = document.getElementById('sound-toggle-btn');
-const fontSizeBtns = Array.from(document.querySelectorAll('[data-font-size]'));
+let appRoot = null;
+let brandHomeBtn = null;
+let soundToggleBtn = null;
+let fontSizeBtns = [];
 
 function formatKoreanDate(date = new Date()) {
   const days = ['일', '월', '화', '수', '목', '금', '토'];
@@ -64,6 +179,23 @@ function formatBestRecord(gameKey) {
     const [mode, best] = entries[0];
     return `최고 점수 (${modeNames[mode] || mode}): ${best.bestScore} / ${best.bestTotal}점`;
   }
+  if (gameKey === 'choseong') {
+    const entries = Object.entries(rec).filter(([, v]) => v && v.bestScore != null);
+    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
+    const modeNames = { all: '전체', food_nature: '음식·자연', object_life: '사물·생활' };
+    const [mode, best] = entries[0];
+    return `최고 점수 (${modeNames[mode] || mode}): ${best.bestScore} / ${best.bestTotal}점`;
+  }
+  if (gameKey === 'numrush') {
+    const best = rec.classic;
+    if (!best || best.bestMs == null) return '아직 기록 없음 · 지금 시작해 보세요';
+    return `최고 기록: ${formatCentiseconds(best.bestMs)}`;
+  }
+  if (gameKey === 'color') {
+    const best = rec.classic;
+    if (!best || best.bestStage == null) return '아직 기록 없음 · 지금 시작해 보세요';
+    return `최고 단계: ${best.bestStage}단계 (정확도 ${best.bestAccuracy ?? 0}%)`;
+  }
   return '';
 }
 
@@ -74,22 +206,90 @@ function cleanupActiveView() {
   }
 }
 
-function renderHome() {
+function renderGameCardHtml(game, isDoneToday) {
+  return `
+    <article class="game-card ${game.cardClass}" data-featured-card="${game.key}">
+      <div class="game-card-head">
+        <span class="game-card-icon" aria-hidden="true">${game.icon}</span>
+        <div class="game-card-title-wrap">
+          <div class="game-card-meta-row">
+            <span class="game-card-tag">${game.tag}</span>
+            ${isDoneToday ? '<span class="done-today-badge">✓ 오늘 완료</span>' : ''}
+          </div>
+          <h3 class="game-card-title">${game.title}</h3>
+        </div>
+      </div>
+      <p class="game-card-desc">${game.desc}</p>
+      <p class="game-card-record">${formatBestRecord(game.key)}</p>
+      <button
+        type="button"
+        class="btn ${game.btnClass} btn-block"
+        data-start-game="${game.key}"
+        data-level="${game.defaultLevel}"
+      >
+        바로 시작하기 →
+      </button>
+    </article>
+  `;
+}
+
+function renderCompactGameRowHtml(game, isDoneToday) {
+  return `
+    <div class="all-game-item ${game.cardClass}" data-all-game-item="${game.key}">
+      <div class="all-game-info">
+        <span class="all-game-icon" aria-hidden="true">${game.icon}</span>
+        <div class="all-game-text">
+          <div class="all-game-title-row">
+            <strong class="all-game-title">${game.title}</strong>
+            ${isDoneToday ? '<span class="done-today-badge">✓ 완료</span>' : ''}
+          </div>
+          <span class="all-game-record">${formatBestRecord(game.key)}</span>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="btn ${game.btnClass} all-game-play-btn"
+        data-start-game="${game.key}"
+        data-level="${game.defaultLevel}"
+      >
+        시작 →
+      </button>
+    </div>
+  `;
+}
+
+function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
   cleanupActiveView();
   appState = loadState();
   currentRoute = { view: 'home' };
 
+  if (featuredGameKeys.length !== FEATURED_COUNT || reshuffle) {
+    featuredGameKeys = pickRandomFeaturedGames(
+      ALL_KEYS,
+      FEATURED_COUNT,
+      reshuffle ? featuredGameKeys : []
+    );
+  }
+
   const completed = appState.daily.completed;
+  const completedGames = getDailyCompletedGames(appState);
   const completedCount = getDailyCompletedCount(appState);
+  const stampedCount = Math.min(completedCount, 3);
   const streak = Math.max(1, appState.attendance.streak || 1);
 
-  const stampItems = [
-    { key: 'sudoku', label: '스도쿠', icon: '🔢', done: completed.sudoku },
-    { key: 'hwatu', label: '화투 짝맞추기', icon: '🌸', done: completed.hwatu },
-    { key: 'proverb', label: '속담·사자성어', icon: '📖', done: completed.proverb },
-  ];
+  const stampSlots = [0, 1, 2].map((idx) => {
+    const doneKey = completedGames[idx];
+    const doneGame = doneKey ? GAME_MAP.get(doneKey) : null;
+    return {
+      slotNum: idx + 1,
+      done: Boolean(doneGame),
+      icon: doneGame ? doneGame.icon : '⭐',
+      label: doneGame ? doneGame.shortTitle : `${idx + 1}번째 놀이`,
+      stateText: doneGame ? '도장 쾅!' : '아무 놀이 도전',
+    };
+  });
 
-  const stampsHtml = stampItems
+  const stampsHtml = stampSlots
     .map(
       (item) => `
       <div class="stamp-item ${item.done ? 'is-done' : ''}">
@@ -97,11 +297,31 @@ function renderHome() {
           ${item.done ? '<span class="stamp-mark">완료</span>' : `<span class="stamp-icon">${item.icon}</span>`}
         </div>
         <span class="stamp-label">${item.label}</span>
-        <span class="stamp-state">${item.done ? '도장 쾅!' : '도전 전'}</span>
+        <span class="stamp-state">${item.stateText}</span>
       </div>
     `
     )
     .join('');
+
+  const featuredCardsHtml = featuredGameKeys
+    .map((key) => {
+      const game = GAME_MAP.get(key);
+      return renderGameCardHtml(game, Boolean(completed[key]));
+    })
+    .join('');
+
+  const allGamesHtml = GAME_CATALOG.map((game) =>
+    renderCompactGameRowHtml(game, Boolean(completed[game.key]))
+  ).join('');
+
+  let clearNoteHtml = '';
+  if (completedCount >= GAME_CATALOG.length) {
+    clearNoteHtml =
+      '<p class="all-clear-note">🏆 오늘 준비된 두뇌 놀이 6종을 모두 완주하셨어요! 정말 대단해요!</p>';
+  } else if (completedCount >= 3) {
+    clearNoteHtml =
+      '<p class="all-clear-note">🎉 오늘의 두뇌 놀이 3판을 모두 달성하셨어요! 정말 멋져요!</p>';
+  }
 
   appRoot.innerHTML = `
     <section class="home-shell">
@@ -112,82 +332,66 @@ function renderHome() {
         </div>
         <h1 class="hero-title">오늘의 두뇌 놀이, 가볍게 한 판!</h1>
         <p class="hero-desc">
-          회원가입 없이 바로 즐기는 반짝 두뇌 놀이터예요. 오늘 도장 3개를 모아 볼까요?
+          회원가입 없이 바로 즐기는 인기 두뇌 놀이 6종이에요. 마음에 드는 놀이 3판을 골라 오늘의 도장을 모아 보세요!
         </p>
 
-        <div class="stamps-board" aria-label="오늘의 3종 놀이 완료 현황">
+        <div class="stamps-board" aria-label="오늘 완료한 놀이 현황">
           <div class="stamps-header">
-            <strong>오늘의 완료 도장</strong>
-            <span class="stamps-counter">${completedCount} / 3 완료</span>
+            <strong>오늘 완료한 놀이 (아무 3종)</strong>
+            <span class="stamps-counter">${stampedCount} / 3 완료${
+              completedCount > 3 ? ` · 총 ${completedCount}종` : ''
+            }</span>
           </div>
           <div class="stamps-grid">
             ${stampsHtml}
           </div>
-          ${
-            completedCount === 3
-              ? '<p class="all-clear-note">🎉 오늘의 두뇌 놀이 3종을 모두 완주하셨어요! 정말 멋져요!</p>'
-              : ''
-          }
+          ${clearNoteHtml}
         </div>
       </div>
 
       <div class="games-section-header">
-        <h2>재미있는 하루 한 판 고르기</h2>
-        <p>원하시는 놀이를 한 번만 누르면 바로 시작합니다.</p>
+        <div class="games-section-title-group">
+          <h2>오늘의 추천 놀이 3종</h2>
+          <p>6종 중 오늘 즐길 3가지를 골라 드렸어요. 원하시는 놀이를 눌러 바로 시작하세요.</p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-shuffle"
+          id="shuffle-featured-btn"
+          data-action="shuffle-featured"
+        >
+          🎲 다른 게임 추천받기
+        </button>
       </div>
 
-      <div class="game-cards-grid">
-        <article class="game-card card-sudoku">
-          <div class="game-card-head">
-            <span class="game-card-icon" aria-hidden="true">🔢</span>
-            <div>
-              <span class="game-card-tag">두뇌 깨우기 · 숫자 놀이</span>
-              <h3 class="game-card-title">큰글씨 쉬운 스도쿠</h3>
-            </div>
-          </div>
-          <p class="game-card-desc">
-            시원한 큰 숫자로 4×4 쉬움부터 6×6, 9×9까지 차근차근 빈칸을 채워 보세요.
-          </p>
-          <p class="game-card-record">${formatBestRecord('sudoku')}</p>
-          <button type="button" class="btn btn-primary btn-block" data-start-game="sudoku" data-level="4">
-            바로 시작하기 →
-          </button>
-        </article>
-
-        <article class="game-card card-hwatu">
-          <div class="game-card-head">
-            <span class="game-card-icon" aria-hidden="true">🌸</span>
-            <div>
-              <span class="game-card-tag">즐거운 기억력 훈련</span>
-              <h3 class="game-card-title">화투 그림 짝맞추기</h3>
-            </div>
-          </div>
-          <p class="game-card-desc">
-            정겨운 민화투 그림과 큰 이름표를 보며 같은 그림 짝을 찾아 뒤집어 보세요.
-          </p>
-          <p class="game-card-record">${formatBestRecord('hwatu')}</p>
-          <button type="button" class="btn btn-hwatu btn-block" data-start-game="hwatu" data-level="8">
-            바로 시작하기 →
-          </button>
-        </article>
-
-        <article class="game-card card-proverb">
-          <div class="game-card-head">
-            <span class="game-card-icon" aria-hidden="true">📖</span>
-            <div>
-              <span class="game-card-tag">우리말 지혜 퀴즈</span>
-              <h3 class="game-card-title">속담 · 사자성어 빈칸 완성하기</h3>
-            </div>
-          </div>
-          <p class="game-card-desc">
-            친숙한 속담과 사자성어 빈칸을 채우고, 친절한 뜻풀이도 함께 읽어 보세요.
-          </p>
-          <p class="game-card-record">${formatBestRecord('proverb')}</p>
-          <button type="button" class="btn btn-proverb btn-block" data-start-game="proverb" data-level="mixed">
-            바로 시작하기 →
-          </button>
-        </article>
+      <div class="game-cards-grid" data-featured-grid>
+        ${featuredCardsHtml}
       </div>
+
+      <section class="all-games-section" aria-label="전체 놀이 보기 총 6종">
+        <button
+          type="button"
+          class="btn btn-outline btn-block all-games-toggle-btn"
+          id="toggle-all-games-btn"
+          data-action="toggle-all-games"
+          aria-expanded="${String(allGamesExpanded)}"
+          aria-controls="all-games-panel"
+        >
+          <span>📋 전체 게임 보기 (총 ${GAME_CATALOG.length}종)</span>
+          <span class="toggle-chevron" aria-hidden="true">${allGamesExpanded ? '▲ 접기' : '▼ 펼치기'}</span>
+        </button>
+
+        <div
+          id="all-games-panel"
+          class="all-games-panel ${allGamesExpanded ? 'is-open' : ''}"
+          ${allGamesExpanded ? '' : 'hidden'}
+        >
+          <p class="all-games-panel-desc">원하는 놀이를 아래 전체 목록에서 바로 찾아 시작할 수 있어요.</p>
+          <div class="all-games-list">
+            ${allGamesHtml}
+          </div>
+        </div>
+      </section>
     </section>
   `;
 
@@ -200,14 +404,38 @@ function renderHome() {
     });
   });
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const shuffleBtn = appRoot.querySelector('[data-action="shuffle-featured"]');
+  if (shuffleBtn) {
+    shuffleBtn.addEventListener('click', () => {
+      sound.playTap();
+      renderHome({ reshuffle: true, preserveScroll: true });
+    });
+  }
+
+  const toggleAllBtn = appRoot.querySelector('[data-action="toggle-all-games"]');
+  const allGamesPanel = appRoot.querySelector('#all-games-panel');
+  if (toggleAllBtn && allGamesPanel) {
+    toggleAllBtn.addEventListener('click', () => {
+      sound.playTap();
+      allGamesExpanded = !allGamesExpanded;
+      toggleAllBtn.setAttribute('aria-expanded', String(allGamesExpanded));
+      const chev = toggleAllBtn.querySelector('.toggle-chevron');
+      if (chev) chev.textContent = allGamesExpanded ? '▲ 접기' : '▼ 펼치기';
+      allGamesPanel.hidden = !allGamesExpanded;
+      allGamesPanel.classList.toggle('is-open', allGamesExpanded);
+    });
+  }
+
+  if (!preserveScroll) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 function exitToHome() {
   if (window.location.search) {
     window.history.replaceState({}, '', window.location.pathname);
   }
-  renderHome();
+  renderHome({ reshuffle: false, preserveScroll: false });
 }
 
 function startGame({ game, level, seed, isChallenge = false }) {
@@ -231,6 +459,12 @@ function startGame({ game, level, seed, isChallenge = false }) {
     activeDestroy = mountHwatuGame(mountProps);
   } else if (game === 'proverb') {
     activeDestroy = mountProverbGame(mountProps);
+  } else if (game === 'choseong') {
+    activeDestroy = mountChoseongGame(mountProps);
+  } else if (game === 'numrush') {
+    activeDestroy = mountNumrushGame(mountProps);
+  } else if (game === 'color') {
+    activeDestroy = mountColorGame(mountProps);
   } else {
     renderHome();
     return;
@@ -283,25 +517,35 @@ function registerServiceWorker() {
 }
 
 function boot() {
+  appState = loadState();
+  appRoot = document.getElementById('app-main');
+  brandHomeBtn = document.getElementById('brand-home-btn');
+  soundToggleBtn = document.getElementById('sound-toggle-btn');
+  fontSizeBtns = Array.from(document.querySelectorAll('[data-font-size]'));
+
+  if (!appRoot) return;
+
   applySettingsToDom();
   initHeaderControls();
   registerServiceWorker();
 
   const params = new URLSearchParams(window.location.search);
   const gameParam = params.get('game');
-  const levelParam = params.get('level');
+  const modeOrLevelParam = params.get('mode') || params.get('level');
   const seedParam = params.get('seed');
 
   if (gameParam && VALID_GAMES.has(gameParam)) {
     startGame({
       game: gameParam,
-      level: levelParam || undefined,
+      level: modeOrLevelParam || undefined,
       seed: seedParam || getTodaySeed(),
       isChallenge: Boolean(seedParam),
     });
   } else {
-    renderHome();
+    renderHome({ reshuffle: true });
   }
 }
 
-boot();
+if (typeof document !== 'undefined') {
+  boot();
+}

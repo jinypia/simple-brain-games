@@ -63,7 +63,7 @@ function buildOgHtml() {
     background: #FFFFFF;
     border: 6px solid #1B6B4A;
     border-radius: 36px;
-    padding: 48px 56px;
+    padding: 36px 52px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -126,51 +126,54 @@ function buildOgHtml() {
     margin-top: 8px;
   }
   .main-title {
-    font-size: 86px;
+    font-size: 74px;
     font-weight: 900;
     letter-spacing: -0.03em;
     color: #1A1A1A;
-    line-height: 1.12;
-    margin-bottom: 18px;
+    line-height: 1.1;
+    margin-bottom: 10px;
   }
   .main-title span {
     color: #1B6B4A;
   }
   .subtitle {
-    font-size: 32px;
+    font-size: 28px;
     font-weight: 700;
     color: #3F3A34;
-    line-height: 1.4;
+    line-height: 1.35;
     letter-spacing: -0.02em;
   }
   .cards-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 22px;
+    gap: 14px 18px;
     position: relative;
     z-index: 2;
-    margin-top: 12px;
+    margin-top: 8px;
   }
   .mini-card {
-    border-radius: 22px;
-    padding: 20px 24px;
+    border-radius: 18px;
+    padding: 13px 16px;
     border: 3px solid;
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
     background: #FFFDF7;
   }
   .mini-sudoku { border-color: #1B6B4A; background: #ECFDF5; }
   .mini-hwatu { border-color: #B91C1C; background: #FEF2F2; }
   .mini-proverb { border-color: #23468C; background: #EFF6FF; }
+  .mini-choseong { border-color: #6D28D9; background: #F5F3FF; }
+  .mini-numrush { border-color: #C2410C; background: #FFF7ED; }
+  .mini-color { border-color: #0F766E; background: #F0FDFA; }
   .mini-icon {
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 30px;
+    font-size: 22px;
     font-weight: 900;
     color: #FFFFFF;
     flex-shrink: 0;
@@ -178,14 +181,17 @@ function buildOgHtml() {
   .mini-sudoku .mini-icon { background: #1B6B4A; }
   .mini-hwatu .mini-icon { background: #B91C1C; }
   .mini-proverb .mini-icon { background: #23468C; }
+  .mini-choseong .mini-icon { background: #6D28D9; }
+  .mini-numrush .mini-icon { background: #C2410C; }
+  .mini-color .mini-icon { background: #0F766E; }
   .mini-label {
-    font-size: 27px;
+    font-size: 23px;
     font-weight: 900;
     color: #1A1A1A;
-    line-height: 1.25;
+    line-height: 1.2;
   }
   .mini-sub {
-    font-size: 20px;
+    font-size: 17px;
     font-weight: 700;
     color: #4B453D;
     margin-top: 2px;
@@ -213,12 +219,12 @@ function buildOgHtml() {
           <path d="M32 20 L34.8 29.2 L44 32 L34.8 34.8 L32 44 L29.2 34.8 L20 32 L29.2 29.2 Z" fill="#FFFDF7" />
         </svg>
       </div>
-      <div class="pill">오늘의 즐거운 하루 한 판</div>
+      <div class="pill">무료 인기 두뇌 놀이 6종</div>
     </div>
 
     <div class="title-block">
       <h1 class="main-title"><span>반짝</span> 두뇌 놀이터</h1>
-      <p class="subtitle">무료 · 로그인 없음 · 큰글씨 스도쿠 · 화투 짝맞추기 · 속담 퀴즈</p>
+      <p class="subtitle">로그인 없이 1초 시작 · 매일 새로 추천받는 즐거운 하루 한 판</p>
     </div>
 
     <div class="cards-row">
@@ -241,6 +247,27 @@ function buildOgHtml() {
         <div>
           <div class="mini-label">속담·사자성어</div>
           <div class="mini-sub">우리말 빈칸 퀴즈</div>
+        </div>
+      </div>
+      <div class="mini-card mini-choseong">
+        <div class="mini-icon">초성</div>
+        <div>
+          <div class="mini-label">초성 퀴즈</div>
+          <div class="mini-sub">6개 주제 66문항</div>
+        </div>
+      </div>
+      <div class="mini-card mini-numrush">
+        <div class="mini-icon">25</div>
+        <div>
+          <div class="mini-label">숫자 1 to 25</div>
+          <div class="mini-sub">5×5 순발력 기록</div>
+        </div>
+      </div>
+      <div class="mini-card mini-color">
+        <div class="mini-icon">색</div>
+        <div>
+          <div class="mini-label">다른 색깔 찾기</div>
+          <div class="mini-sub">45초 시각 집중력</div>
         </div>
       </div>
     </div>
