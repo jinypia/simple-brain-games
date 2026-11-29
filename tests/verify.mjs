@@ -286,8 +286,19 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     assert.ok(fs.existsSync(path.join(projectRoot, rel)), `sw.js 프리캐시 대상 파일 없음: ${entry}`);
   }
 
+  const expectedAdsTxtLine = 'google.com, pub-9378823482882988, DIRECT, f08c47fec0942fa0';
+  const adsTxtPath = path.join(projectRoot, 'ads.txt');
+  assert.ok(fs.existsSync(adsTxtPath), '루트 ads.txt 파일이 존재해야 합니다');
+  const adsTxt = fs.readFileSync(adsTxtPath, 'utf8');
+  assert.equal(
+    adsTxt,
+    `${expectedAdsTxtLine}\n`,
+    '루트 ads.txt 내용이 정확한 Google AdSense 레코드(1줄+개행)와 일치해야 합니다'
+  );
+
   for (const deployFile of [
     '_headers',
+    'ads.txt',
     'robots.txt',
     'sitemap.xml',
     'DEPLOY.md',
@@ -304,6 +315,7 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
       'manifest.webmanifest',
       'sw.js',
       '_headers',
+      'ads.txt',
       'robots.txt',
       'sitemap.xml',
       '.nojekyll',
@@ -327,6 +339,12 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     assert.ok(
       distIndexHtml.includes(adsenseSrc) && distIndexHtml.includes('crossorigin="anonymous"'),
       'dist/index.html에 Google AdSense 스크립트(ca-pub-9378823482882988)가 포함되어야 합니다'
+    );
+    const distAdsTxt = fs.readFileSync(path.join(distDir, 'ads.txt'), 'utf8');
+    assert.equal(
+      distAdsTxt,
+      `${expectedAdsTxtLine}\n`,
+      'dist/ads.txt 내용이 정확한 Google AdSense 레코드(1줄+개행)와 일치해야 합니다'
     );
   }
 

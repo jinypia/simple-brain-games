@@ -19,6 +19,7 @@ const INCLUDE_ENTRIES = [
   'manifest.webmanifest',
   'sw.js',
   '_headers',
+  'ads.txt',
   'robots.txt',
   'sitemap.xml',
 ];
