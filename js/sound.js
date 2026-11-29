@@ -56,6 +56,11 @@ class SoundManager {
     osc.stop(now + duration + 0.02);
   }
 
+  playNote(freq, duration = 0.28, gain = 0.16) {
+    this.playTone({ freq, type: 'sine', startOffset: 0, duration, gain });
+    this.playTone({ freq: freq * 1.5, type: 'triangle', startOffset: 0, duration: duration * 0.6, gain: gain * 0.18 });
+  }
+
   playTap() {
     this.playTone({ freq: 520, endFreq: 420, type: 'triangle', duration: 0.07, gain: 0.1 });
   }

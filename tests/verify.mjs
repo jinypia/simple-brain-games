@@ -19,7 +19,17 @@ import {
   generateNumrushBoard,
 } from '../js/games/numrush-game.js';
 import { generateColorStage, getColorGridSize } from '../js/games/color-game.js';
+import { MATH_LEVELS, MATH_TOTAL, generateMathRound } from '../js/games/math-game.js';
+import { MEMORY_PADS, generateMemorySequence } from '../js/games/memory-game.js';
+import {
+  RPS_HANDS,
+  RPS_TOTAL,
+  generateRpsRound,
+  getRpsCorrectHand,
+  judgeRpsAnswer,
+} from '../js/games/rps-game.js';
 import { GAME_CATALOG, pickRandomFeaturedGames } from '../js/app.js';
+import { ALL_GAME_KEYS, mergeState } from '../js/storage.js';
 import { createRng, shuffle } from '../js/prng.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -326,13 +336,141 @@ console.log('\n=== 7. 신규 게임 6: 다른 색깔 찾기 단계별 그리드�
   pass('다른 색깔 찾기 2×2~6×6 단계별 확대 및 시드 결정론성 통과');
 }
 
-console.log('\n=== 8. 메인 6종 중 랜덤 3종 추천(중복 없음·셔플 변경) 검증 ===');
+console.log('\n=== 8. 신규 게임 7: 스피드 암산 15문항 정답·4지선다 유일성·시드 결정론성 검증 ===');
 {
-  assert.equal(GAME_CATALOG.length, 6, '전체 게임 카탈로그는 정확히 6종이어야 합니다');
+  assert.equal(MATH_TOTAL, 15, '스피드 암산은 15문항이어야 합니다');
+  for (const level of Object.keys(MATH_LEVELS)) {
+    const rA = generateMathRound(level, '20261129');
+    const rB = generateMathRound(level, '20261129');
+    const rC = generateMathRound(level, '20261130');
+
+    assert.equal(rA.questions.length, 15, `스피드 암산 ${level}은 15문항이어야 합니다`);
+    assert.deepEqual(rA.questions, rB.questions, `스피드 암산 ${level} 같은 시드 결정론성 불일치`);
+    assert.notDeepEqual(
+      rA.questions.map((q) => q.expression),
+      rC.questions.map((q) => q.expression),
+      `스피드 암산 ${level} 다른 시드는 다른 문제를 생성해야 합니다`
+    );
+
+    const opsSeen = new Set();
+    for (const q of rA.questions) {
+      opsSeen.add(q.op);
+      const expected =
+        q.op === '+' ? q.a + q.b : q.op === '-' ? q.a - q.b : q.a * q.b;
+      assert.equal(q.answer, expected, `수식 정답 오류: ${q.expression}`);
+      assert.ok(q.answer >= 0, `음수 정답 금지: ${q.expression} = ${q.answer}`);
+      if (level === 'easy') {
+        assert.ok(q.op === '+' || q.op === '-', `쉬움 난이도에는 덧셈·뺄셈만 출제되어야 함: ${q.op}`);
+      }
+      assert.equal(q.choices.length, 4, `선택지 4개 필수: ${q.expression}`);
+      assert.equal(new Set(q.choices).size, 4, `선택지 중복 발생: ${q.expression} -> ${q.choices}`);
+      for (const c of q.choices) {
+        assert.ok(Number.isInteger(c) && c >= 0, `선택지는 0 이상 정수여야 함: ${c}`);
+      }
+      assert.equal(q.choices[q.answerIndex], q.answer, `choices[answerIndex] 정답 불일치: ${q.expression}`);
+    }
+    if (level === 'normal') {
+      assert.ok(opsSeen.has('+') && opsSeen.has('-') && opsSeen.has('×'), '보통 난이도는 덧셈·뺄셈·곱셈을 모두 포함해야 합니다');
+    }
+  }
+  pass('스피드 암산(쉬움·보통) 15문항 정답 검증·4지선다 유일성·시드 결정론성 통과');
+}
+
+console.log('\n=== 9. 신규 게임 8: 깜빡 기억력 시퀀스 1~20 시드 결정론성 및 색약 친화 패드 검증 ===');
+{
+  assert.equal(MEMORY_PADS.length, 4, '깜빡 기억력 패드는 4개여야 합니다');
+  assert.equal(new Set(MEMORY_PADS.map((p) => p.num)).size, 4, '패드 숫자 4개는 서로 달라야 합니다');
+  assert.equal(new Set(MEMORY_PADS.map((p) => p.shape)).size, 4, '패드 도형 4개는 서로 달라야 합니다');
+  assert.equal(new Set(MEMORY_PADS.map((p) => p.freq)).size, 4, '패드 음계 주파수 4개는 서로 달라야 합니다');
+
+  const seqA = generateMemorySequence('20261129', 20);
+  const seqB = generateMemorySequence('20261129', 20);
+  const seqPrefix = generateMemorySequence('20261129', 10);
+  const seqDiff = generateMemorySequence('20261130', 20);
+
+  assert.equal(seqA.length, 20, '시퀀스 길이 20 확인');
+  assert.deepEqual(seqA, seqB, '같은 시드는 동일한 기억력 시퀀스를 반환해야 합니다');
+  assert.deepEqual(seqPrefix, seqA.slice(0, 10), '시퀀스 접두사 결정론성 일관성 유지 확인');
+  assert.notDeepEqual(seqA, seqDiff, '다른 시드는 다른 시퀀스를 반환해야 합니다');
+  for (const idx of seqA) {
+    assert.ok(Number.isInteger(idx) && idx >= 0 && idx < 4, `유효하지 않은 패드 인덱스: ${idx}`);
+  }
+  pass('깜빡 기억력 4패드(도형·숫자·음계) 및 1~20 시퀀스 시드 결정론성 통과');
+}
+
+console.log('\n=== 10. 신규 게임 9: 청개구리 가위바위보 판정 로직 및 20문항 시드 결정론성 검증 ===');
+{
+  assert.equal(RPS_TOTAL, 20, '청개구리 가위바위보는 20문항이어야 합니다');
+  assert.equal(Object.keys(RPS_HANDS).length, 3, '손 종류는 가위·바위·보 3종이어야 합니다');
+
+  const expectedTable = [
+    ['scissors', 'win', 'rock'],
+    ['rock', 'win', 'paper'],
+    ['paper', 'win', 'scissors'],
+    ['scissors', 'lose', 'paper'],
+    ['rock', 'lose', 'scissors'],
+    ['paper', 'lose', 'rock'],
+  ];
+  for (const [cpu, dir, correct] of expectedTable) {
+    assert.equal(getRpsCorrectHand(cpu, dir), correct, `판정 오류: cpu=${cpu}, dir=${dir}`);
+    assert.equal(judgeRpsAnswer(cpu, dir, correct), true);
+    for (const other of ['scissors', 'rock', 'paper'].filter((h) => h !== correct)) {
+      assert.equal(judgeRpsAnswer(cpu, dir, other), false);
+    }
+  }
+
+  const rA = generateRpsRound('20261129');
+  const rB = generateRpsRound('20261129');
+  const rC = generateRpsRound('20261130');
+  assert.equal(rA.questions.length, 20, '20문항 생성 확인');
+  assert.deepEqual(rA.questions, rB.questions, '같은 시드 20문항 결정론성 일치 확인');
+  assert.notDeepEqual(rA.questions, rC.questions, '다른 시드는 다른 20문항 생성 확인');
+
+  const winCount = rA.questions.filter((q) => q.directive === 'win').length;
+  const loseCount = rA.questions.filter((q) => q.directive === 'lose').length;
+  assert.equal(winCount, 10, '이기세요 문항 10개 균형 확인');
+  assert.equal(loseCount, 10, '지세요 문항 10개 균형 확인');
+  for (const q of rA.questions) {
+    assert.equal(judgeRpsAnswer(q.cpuHand, q.directive, q.correctHand), true);
+  }
+  pass('청개구리 가위바위보 이기기/지기 전수 판정 및 20문항 시드 결정론성 통과');
+}
+
+console.log('\n=== 11. 메인 9종 카탈로그·랜덤 3종 추천·기존 6종 localStorage 안전 병합 검증 ===');
+{
+  const expectedKeys = ['sudoku', 'hwatu', 'proverb', 'choseong', 'numrush', 'color', 'math', 'memory', 'rps'];
+  assert.equal(GAME_CATALOG.length, 9, '전체 게임 카탈로그는 정확히 9종이어야 합니다');
+  assert.deepEqual(ALL_GAME_KEYS, expectedKeys, 'storage ALL_GAME_KEYS는 9종이어야 합니다');
   const validKeys = new Set(GAME_CATALOG.map((g) => g.key));
-  for (const expectedKey of ['sudoku', 'hwatu', 'proverb', 'choseong', 'numrush', 'color']) {
+  for (const expectedKey of expectedKeys) {
     assert.ok(validKeys.has(expectedKey), `게임 카탈로그 누락: ${expectedKey}`);
   }
+
+  // 기존 6종 유저 localStorage 안전 병합 검증
+  const legacySaved = {
+    settings: { fontSize: 'large', soundEnabled: false },
+    attendance: { streak: 5, lastVisitDate: '2026-11-28', completedDates: ['2026-11-28'] },
+    daily: {
+      date: '2026-11-29',
+      completed: { sudoku: true, hwatu: false, proverb: true, choseong: false, numrush: true, color: false },
+      completedOrder: ['sudoku', 'proverb', 'numrush'],
+    },
+    records: {
+      sudoku: { 4: { bestSeconds: 42, plays: 3 } },
+      numrush: { classic: { bestMs: 14200, plays: 2 } },
+    },
+  };
+  const merged = mergeState(legacySaved);
+  assert.equal(merged.settings.fontSize, 'large');
+  assert.equal(merged.records.sudoku[4].bestSeconds, 42);
+  assert.equal(merged.records.numrush.classic.bestMs, 14200);
+  assert.deepEqual(merged.records.math, {});
+  assert.deepEqual(merged.records.memory, {});
+  assert.deepEqual(merged.records.rps, {});
+  assert.equal(merged.daily.completed.sudoku, true);
+  assert.equal(merged.daily.completed.math, false);
+  assert.equal(merged.daily.completed.memory, false);
+  assert.equal(merged.daily.completed.rps, false);
 
   const rng = createRng('home-random-test');
   let prev = [];
@@ -349,10 +487,10 @@ console.log('\n=== 8. 메인 6종 중 랜덤 3종 추천(중복 없음·셔플 �
     }
     prev = picked;
   }
-  pass('메인 6종 카탈로그 및 랜덤 3종 중복 없음·재셔플 변경 보장 검증 통과');
+  pass('메인 9종 카탈로그·랜덤 3종 중복 없음·기존 6종 localStorage 안전 병합 검증 통과');
 }
 
-console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 무결성 검증 ===');
+console.log('\n=== 12. 프로덕션 OG·PWA·배포 설정·SW v5 프리캐시 무결성 검증 ===');
 {
   const ogDim = readPngDimensions(path.join(projectRoot, 'assets/og-image.png'));
   assert.equal(ogDim.width, 1200, 'og-image.png 너비는 1200px이어야 합니다');
@@ -380,7 +518,7 @@ console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 �
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.background_color, '#FFFDF7');
   assert.equal(manifest.theme_color, '#1B6B4A');
-  assert.ok(manifest.description.includes('6종'), 'manifest.webmanifest에 6종 안내 포함 확인');
+  assert.ok(manifest.description.includes('9종'), 'manifest.webmanifest에 9종 안내 포함 확인');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   for (const icon of manifest.icons) {
     const rel = icon.src.replace(/^\.\//, '');
@@ -405,7 +543,7 @@ console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 �
     'ko_KR',
     'twitter:card',
     'summary_large_image',
-    '6종',
+    '9종',
     'https://jinypia.github.io/simple-brain-games/',
     'https://jinypia.github.io/simple-brain-games/assets/og-image.png',
     './assets/favicon.svg',
@@ -438,18 +576,21 @@ console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 �
 
   const swSrc = fs.readFileSync(path.join(projectRoot, 'sw.js'), 'utf8');
   assert.ok(swSrc.includes('CACHE_NAME'), 'sw.js 캐시 버전 키 누락');
-  assert.ok(swSrc.includes('simple-brain-games-v4'), 'sw.js 캐시 버전명 v4 확인');
+  assert.ok(swSrc.includes('simple-brain-games-v5'), 'sw.js 캐시 버전명 v5 확인');
   assert.ok(
     swSrc.includes('url.origin !== self.location.origin'),
     'sw.js 외부 도메인(cross-origin) 네트워크 통과 가드 누락'
   );
   const precacheMatches = [...swSrc.matchAll(/'(\.\/[^']+)'/g)].map((m) => m[1]);
-  assert.ok(precacheMatches.length >= 23, `sw.js 프리캐시 목록 부족 (현재 ${precacheMatches.length})`);
+  assert.ok(precacheMatches.length >= 26, `sw.js 프리캐시 목록 부족 (현재 ${precacheMatches.length})`);
   for (const newMod of [
     './js/data/choseong.js',
     './js/games/choseong-game.js',
     './js/games/numrush-game.js',
     './js/games/color-game.js',
+    './js/games/math-game.js',
+    './js/games/memory-game.js',
+    './js/games/rps-game.js',
   ]) {
     assert.ok(precacheMatches.includes(newMod), `sw.js 프리캐시에 신규 모듈 누락: ${newMod}`);
   }
@@ -502,6 +643,9 @@ console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 �
       'js/games/choseong-game.js',
       'js/games/numrush-game.js',
       'js/games/color-game.js',
+      'js/games/math-game.js',
+      'js/games/memory-game.js',
+      'js/games/rps-game.js',
     ]) {
       assert.ok(fs.existsSync(path.join(distDir, mustHave)), `dist/ 필수 파일 누락: ${mustHave}`);
     }
@@ -525,10 +669,10 @@ console.log('\n=== 9. 프로덕션 OG·PWA·배포 설정·SW v4 프리캐시 �
     );
   }
 
-  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW v4 프리캐시·배포 설정 무결성 통과');
+  pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW v5 프리캐시·배포 설정 무결성 통과');
 }
 
-console.log('\n=== 10. 전체 프로젝트 금기어 및 구 프로젝트명 잔여 0건 검사 ===');
+console.log('\n=== 13. 전체 프로젝트 금기어 및 구 프로젝트명 잔여 0건 검사 ===');
 {
   const blockedWords = [
     String.fromCharCode(0xce58, 0xb9e4),
@@ -536,6 +680,8 @@ console.log('\n=== 10. 전체 프로젝트 금기어 및 구 프로젝트명 잔
     String.fromCharCode(0xc758, 0xb8cc),
     String.fromCharCode(0xce58, 0xb8cc),
     String.fromCharCode(0xc608, 0xbc29),
+    String.fromCharCode(0xc804, 0xb450, 0xc5fd),
+    String.fromCharCode(0xc758, 0xd559),
   ];
   const legacySlug = `${String.fromCharCode(115, 101, 110, 105, 111, 114)}-brain-games`;
 

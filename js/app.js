@@ -1,8 +1,11 @@
 import { mountChoseongGame } from './games/choseong-game.js';
 import { mountColorGame } from './games/color-game.js';
 import { mountHwatuGame } from './games/hwatu-game.js';
+import { mountMathGame } from './games/math-game.js';
+import { mountMemoryGame } from './games/memory-game.js';
 import { formatCentiseconds, mountNumrushGame } from './games/numrush-game.js';
 import { mountProverbGame } from './games/proverb-game.js';
+import { mountRpsGame } from './games/rps-game.js';
 import { mountSudokuGame } from './games/sudoku-game.js';
 import { formatTime, getTodaySeed } from './prng.js';
 import { sound } from './sound.js';
@@ -82,6 +85,39 @@ export const GAME_CATALOG = [
     defaultLevel: 'classic',
     cardClass: 'card-color',
     btnClass: 'btn-color',
+  },
+  {
+    key: 'math',
+    title: '스피드 암산',
+    shortTitle: '스피드 암산',
+    icon: '🧮',
+    tag: '빠른 암산 놀이 · 15문항',
+    desc: '시원한 큰 수식을 보고 15문제를 빠르게 풀어 내 암산 기록에 도전해 보세요.',
+    defaultLevel: 'easy',
+    cardClass: 'card-math',
+    btnClass: 'btn-math',
+  },
+  {
+    key: 'memory',
+    title: '깜빡 기억력',
+    shortTitle: '깜빡 기억력',
+    icon: '💡',
+    tag: '반짝 기억력 · 도형과 소리',
+    desc: '반짝이는 색·도형·음계 순서를 잘 보고 똑같이 따라 눌러 최고 단계에 도전해 보세요.',
+    defaultLevel: 'classic',
+    cardClass: 'card-memory',
+    btnClass: 'btn-memory',
+  },
+  {
+    key: 'rps',
+    title: '청개구리 가위바위보',
+    shortTitle: '청개구리 가위바위보',
+    icon: '🐸',
+    tag: '재치 만점 반전 순발력',
+    desc: '이기세요! 지세요! 지시에 맞춰 20문제를 빠르게 맞히는 유쾌한 반전 가위바위보예요.',
+    defaultLevel: 'classic',
+    cardClass: 'card-rps',
+    btnClass: 'btn-rps',
   },
 ];
 
@@ -195,6 +231,23 @@ function formatBestRecord(gameKey) {
     const best = rec.classic;
     if (!best || best.bestStage == null) return '아직 기록 없음 · 지금 시작해 보세요';
     return `최고 단계: ${best.bestStage}단계 (정확도 ${best.bestAccuracy ?? 0}%)`;
+  }
+  if (gameKey === 'math') {
+    const entries = Object.entries(rec).filter(([, v]) => v && v.bestMs != null);
+    if (entries.length === 0) return '아직 기록 없음 · 지금 시작해 보세요';
+    const levelNames = { easy: '쉬움', normal: '보통' };
+    const [lvl, best] = entries[0];
+    return `최고 기록 (${levelNames[lvl] || lvl}): ${formatCentiseconds(best.bestMs)} · ${best.bestAccuracy ?? 0}%`;
+  }
+  if (gameKey === 'memory') {
+    const best = rec.classic;
+    if (!best || best.bestStage == null) return '아직 기록 없음 · 지금 시작해 보세요';
+    return `최고 기록: ${best.bestStage}단계 기억 성공`;
+  }
+  if (gameKey === 'rps') {
+    const best = rec.classic;
+    if (!best || best.bestCorrect == null) return '아직 기록 없음 · 지금 시작해 보세요';
+    return `최고 기록: ${best.bestCorrect}/${best.bestTotal || 20} (${formatCentiseconds(best.bestMs)})`;
   }
   return '';
 }
@@ -317,7 +370,7 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
   let clearNoteHtml = '';
   if (completedCount >= GAME_CATALOG.length) {
     clearNoteHtml =
-      '<p class="all-clear-note">🏆 오늘 준비된 두뇌 놀이 6종을 모두 완주하셨어요! 정말 대단해요!</p>';
+      '<p class="all-clear-note">🏆 오늘 준비된 두뇌 놀이 9종을 모두 완주하셨어요! 정말 대단해요!</p>';
   } else if (completedCount >= 3) {
     clearNoteHtml =
       '<p class="all-clear-note">🎉 오늘의 두뇌 놀이 3판을 모두 달성하셨어요! 정말 멋져요!</p>';
@@ -332,7 +385,7 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
         </div>
         <h1 class="hero-title">오늘의 두뇌 놀이, 가볍게 한 판!</h1>
         <p class="hero-desc">
-          회원가입 없이 바로 즐기는 인기 두뇌 놀이 6종이에요. 마음에 드는 놀이 3판을 골라 오늘의 도장을 모아 보세요!
+          회원가입 없이 바로 즐기는 인기 두뇌 놀이 9종이에요. 마음에 드는 놀이 3판을 골라 오늘의 도장을 모아 보세요!
         </p>
 
         <div class="stamps-board" aria-label="오늘 완료한 놀이 현황">
@@ -352,7 +405,7 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
       <div class="games-section-header">
         <div class="games-section-title-group">
           <h2>오늘의 추천 놀이 3종</h2>
-          <p>6종 중 오늘 즐길 3가지를 골라 드렸어요. 원하시는 놀이를 눌러 바로 시작하세요.</p>
+          <p>9종 중 오늘 즐길 3가지를 골라 드렸어요. 원하시는 놀이를 눌러 바로 시작하세요.</p>
         </div>
         <button
           type="button"
@@ -368,7 +421,7 @@ function renderHome({ reshuffle = false, preserveScroll = false } = {}) {
         ${featuredCardsHtml}
       </div>
 
-      <section class="all-games-section" aria-label="전체 놀이 보기 총 6종">
+      <section class="all-games-section" aria-label="전체 놀이 보기 총 9종">
         <button
           type="button"
           class="btn btn-outline btn-block all-games-toggle-btn"
@@ -465,6 +518,12 @@ function startGame({ game, level, seed, isChallenge = false }) {
     activeDestroy = mountNumrushGame(mountProps);
   } else if (game === 'color') {
     activeDestroy = mountColorGame(mountProps);
+  } else if (game === 'math') {
+    activeDestroy = mountMathGame(mountProps);
+  } else if (game === 'memory') {
+    activeDestroy = mountMemoryGame(mountProps);
+  } else if (game === 'rps') {
+    activeDestroy = mountRpsGame(mountProps);
   } else {
     renderHome();
     return;

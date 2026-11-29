@@ -22,6 +22,12 @@
   --accent-numrush-hover: #9a3412;
   --accent-color: #0f766e;
   --accent-color-hover: #115e59;
+  --accent-math: #0369a1;
+  --accent-math-hover: #075985;
+  --accent-memory: #b45309;
+  --accent-memory-hover: #92400e;
+  --accent-rps: #15803d;
+  --accent-rps-hover: #166534;
   --accent-gold: #b45309;
   --accent-gold-bg: #fef3c7;
 
@@ -110,7 +116,7 @@ button:disabled {
 }
 
 .header-inner {
-  max-width: 780px;
+  max-width: 840px;
   margin: 0 auto;
   padding: 10px 14px;
   display: flex;
@@ -218,7 +224,7 @@ button:disabled {
 .app-main {
   flex: 1;
   width: 100%;
-  max-width: 780px;
+  max-width: 840px;
   margin: 0 auto;
   padding: 18px 14px 28px;
 }
@@ -310,6 +316,33 @@ button:disabled {
 
 .btn-color:hover:not(:disabled) {
   background-color: var(--accent-color-hover);
+}
+
+.btn-math {
+  background-color: var(--accent-math);
+  color: #ffffff;
+}
+
+.btn-math:hover:not(:disabled) {
+  background-color: var(--accent-math-hover);
+}
+
+.btn-memory {
+  background-color: var(--accent-memory);
+  color: #ffffff;
+}
+
+.btn-memory:hover:not(:disabled) {
+  background-color: var(--accent-memory-hover);
+}
+
+.btn-rps {
+  background-color: var(--accent-rps);
+  color: #ffffff;
+}
+
+.btn-rps:hover:not(:disabled) {
+  background-color: var(--accent-rps-hover);
 }
 
 .btn-shuffle {
@@ -586,6 +619,18 @@ button:disabled {
   border-left-color: var(--accent-color);
 }
 
+.card-math {
+  border-left-color: var(--accent-math);
+}
+
+.card-memory {
+  border-left-color: var(--accent-memory);
+}
+
+.card-rps {
+  border-left-color: var(--accent-rps);
+}
+
 .game-card-head {
   display: flex;
   align-items: center;
@@ -696,8 +741,8 @@ button:disabled {
 }
 
 .all-games-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -711,6 +756,7 @@ button:disabled {
   border: 2px solid var(--border-soft);
   border-left-width: 6px;
   background-color: var(--bg-page);
+  min-width: 0;
 }
 
 .all-game-info {
@@ -816,6 +862,10 @@ button:disabled {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+}
+
+.level-tabs-2 {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .level-tab {
@@ -1414,7 +1464,7 @@ button:disabled {
 }
 
 .footer-inner {
-  max-width: 780px;
+  max-width: 840px;
   margin: 0 auto;
   padding: 20px 14px 28px;
   display: flex;
@@ -1761,6 +1811,360 @@ button:disabled {
   box-shadow: inset 0 0 0 3px var(--error-border);
 }
 
+/* ================= 게임 7: 스피드 암산 ================= */
+
+.progress-fill-math {
+  background-color: var(--accent-math);
+}
+
+.quiz-type-badge.is-math {
+  background-color: #e0f2fe;
+  color: var(--accent-math);
+  margin-bottom: 10px;
+}
+
+.math-question-card {
+  background-color: var(--bg-card);
+  border: 3px solid var(--accent-math);
+  border-radius: var(--radius-lg);
+  padding: 24px 16px 26px;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.math-expression {
+  font-size: clamp(2.05rem, 8.5vw, 3rem);
+  font-weight: 900;
+  color: var(--ink-primary);
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.math-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.math-choice-btn {
+  min-height: 76px;
+  padding: 14px 10px;
+  border-radius: var(--radius-md);
+  border: 3px solid var(--border-soft);
+  background-color: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: clamp(1.45rem, 6vw, 1.95rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 8px rgba(26, 26, 26, 0.06);
+  transition: transform 0.08s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.math-choice-btn:hover:not(:disabled) {
+  border-color: var(--accent-math);
+  background-color: #f0f9ff;
+}
+
+.math-choice-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.math-choice-btn.is-correct {
+  border-color: var(--success-border);
+  background-color: var(--success-bg);
+  color: var(--success-ink);
+  opacity: 1;
+}
+
+.math-choice-btn.is-wrong {
+  border-color: var(--error-border);
+  background-color: var(--error-bg);
+  color: var(--error-ink);
+  opacity: 1;
+}
+
+/* ================= 게임 8: 깜빡 기억력 ================= */
+
+.memory-phase-badge {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 3px solid var(--border-soft);
+  background-color: var(--bg-warm);
+  color: var(--ink-primary);
+  font-weight: 900;
+  font-size: 1.02rem;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.memory-phase-badge.is-ready {
+  background-color: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+
+.memory-phase-badge.is-watch {
+  background-color: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1e3a8a;
+}
+
+.memory-phase-badge.is-input {
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-ink);
+}
+
+.memory-phase-badge.is-success {
+  background-color: #fef3c7;
+  border-color: #15803d;
+  color: #14532d;
+}
+
+.memory-phase-badge.is-error {
+  background-color: var(--error-bg);
+  border-color: var(--error-border);
+  color: var(--error-ink);
+}
+
+.memory-start-btn[hidden] {
+  display: none;
+}
+
+.memory-board-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 440px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-card);
+  border: 2px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
+}
+
+.memory-pad {
+  aspect-ratio: 1.15 / 1;
+  min-height: 120px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 8px;
+  border-radius: 20px;
+  border: 4px solid rgba(26, 26, 26, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 900;
+  box-shadow: 0 5px 12px rgba(26, 26, 26, 0.14);
+  transition: transform 0.1s ease, filter 0.1s ease, box-shadow 0.1s ease;
+}
+
+.memory-pad:disabled {
+  opacity: 0.88;
+  cursor: default;
+}
+
+.memory-pad-red {
+  background-color: #dc2626;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
+.memory-pad-blue {
+  background-color: #1d4ed8;
+  border-color: #1e3a8a;
+  color: #ffffff;
+}
+
+.memory-pad-yellow {
+  background-color: #eab308;
+  border-color: #a16207;
+  color: #1a1a1a;
+}
+
+.memory-pad-green {
+  background-color: #15803d;
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+.memory-pad-symbol {
+  font-size: clamp(1.65rem, 6.5vw, 2.2rem);
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+
+.memory-pad-note {
+  font-size: 0.86rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.memory-pad-yellow .memory-pad-note {
+  background-color: rgba(26, 26, 26, 0.12);
+}
+
+.memory-pad.is-lit {
+  opacity: 1;
+  transform: scale(1.045);
+  filter: brightness(1.32) saturate(1.15);
+  box-shadow: 0 0 0 6px #fef08a, 0 0 28px rgba(250, 204, 21, 0.85);
+  z-index: 2;
+}
+
+.memory-pad.is-correct-hint {
+  opacity: 1;
+  box-shadow: 0 0 0 6px #15803d, 0 0 20px rgba(21, 128, 61, 0.65);
+  z-index: 2;
+}
+
+.memory-pad:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* ================= 게임 9: 청개구리 가위바위보 ================= */
+
+.progress-fill-rps {
+  background-color: var(--accent-rps);
+}
+
+.rps-stage-card {
+  background-color: var(--bg-card);
+  border: 3px solid var(--accent-rps);
+  border-radius: var(--radius-lg);
+  padding: 20px 16px 22px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.rps-stage-card.is-win {
+  border-color: #15803d;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 65%);
+}
+
+.rps-stage-card.is-lose {
+  border-color: #dc2626;
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 65%);
+}
+
+.rps-directive-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 26px;
+  border-radius: 999px;
+  font-size: clamp(1.25rem, 5vw, 1.55rem);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  border: 3px solid transparent;
+}
+
+.rps-directive-badge.is-win {
+  background-color: #15803d;
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+.rps-directive-badge.is-lose {
+  background-color: #dc2626;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
+.rps-cpu-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.rps-cpu-emoji {
+  font-size: clamp(3.6rem, 15vw, 4.8rem);
+  line-height: 1.05;
+}
+
+.rps-cpu-label {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.rps-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rps-hand-btn {
+  min-height: 108px;
+  min-width: 0;
+  padding: 12px 6px;
+  border-radius: var(--radius-md);
+  border: 3px solid var(--border-soft);
+  background-color: var(--bg-card);
+  color: var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(26, 26, 26, 0.06);
+  transition: transform 0.08s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.rps-hand-btn:hover:not(:disabled) {
+  border-color: var(--accent-rps);
+  background-color: #f0fdf4;
+}
+
+.rps-hand-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.rps-hand-btn.is-correct {
+  border-color: var(--success-border);
+  background-color: var(--success-bg);
+  color: var(--success-ink);
+  opacity: 1;
+}
+
+.rps-hand-btn.is-wrong {
+  border-color: var(--error-border);
+  background-color: var(--error-bg);
+  color: var(--error-ink);
+  opacity: 1;
+}
+
+.rps-hand-emoji {
+  font-size: clamp(2rem, 8.5vw, 2.6rem);
+  line-height: 1;
+}
+
+.rps-hand-label {
+  font-size: 1rem;
+  font-weight: 900;
+}
+
 /* ================= 태블릿 / 데스크톱 반응형 ================= */
 
 @media (min-width: 640px) {
@@ -1801,6 +2205,29 @@ button:disabled {
   .sudoku-size-9 .sudoku-cell {
     font-size: 1.32rem;
     min-height: 52px;
+  }
+}
+
+@media (min-width: 680px) {
+  .all-games-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .all-game-item {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .all-game-info {
+    align-items: flex-start;
+  }
+
+  .all-game-play-btn {
+    width: 100%;
   }
 }
 

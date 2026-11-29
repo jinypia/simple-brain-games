@@ -1,8 +1,8 @@
 /**
- * 반짝 두뇌 놀이터 경량 Service Worker (오프라인 6종 게임 완전 지원)
+ * 반짝 두뇌 놀이터 경량 Service Worker (오프라인 9종 게임 완전 지원)
  * 루트(/) 및 서브패스(/simple-brain-games/) 모두 동작하도록 상대 경로로 구성합니다.
  */
-const CACHE_NAME = 'simple-brain-games-v4';
+const CACHE_NAME = 'simple-brain-games-v5';
 
 const PRECACHE_ASSETS = [
   './',
@@ -28,6 +28,9 @@ const PRECACHE_ASSETS = [
   './js/games/choseong-game.js',
   './js/games/numrush-game.js',
   './js/games/color-game.js',
+  './js/games/math-game.js',
+  './js/games/memory-game.js',
+  './js/games/rps-game.js',
 ];
 
 self.addEventListener('install', (event) => {

@@ -2,7 +2,17 @@ import { getTodayKey } from './prng.js';
 
 const STORAGE_KEY = 'banjjak_brain_playground_v1';
 
-export const ALL_GAME_KEYS = ['sudoku', 'hwatu', 'proverb', 'choseong', 'numrush', 'color'];
+export const ALL_GAME_KEYS = [
+  'sudoku',
+  'hwatu',
+  'proverb',
+  'choseong',
+  'numrush',
+  'color',
+  'math',
+  'memory',
+  'rps',
+];
 
 function createEmptyCompleted() {
   return {
@@ -12,6 +22,9 @@ function createEmptyCompleted() {
     choseong: false,
     numrush: false,
     color: false,
+    math: false,
+    memory: false,
+    rps: false,
   };
 }
 
@@ -50,6 +63,15 @@ const DEFAULT_STATE = {
     color: {
       // classic: { bestStage, bestAccuracy, plays }
     },
+    math: {
+      // level: { bestCorrect, bestTotal, bestAccuracy, bestMs, plays }
+    },
+    memory: {
+      // classic: { bestStage, plays }
+    },
+    rps: {
+      // classic: { bestCorrect, bestTotal, bestMs, plays }
+    },
   },
 };
 
@@ -68,7 +90,7 @@ function getYesterdayKey(todayKey) {
   return getTodayKey(dt);
 }
 
-function mergeState(saved) {
+export function mergeState(saved) {
   const completed = {
     ...createEmptyCompleted(),
     ...(saved?.daily?.completed || {}),
@@ -108,6 +130,9 @@ function mergeState(saved) {
       choseong: { ...(saved?.records?.choseong || {}) },
       numrush: { ...(saved?.records?.numrush || {}) },
       color: { ...(saved?.records?.color || {}) },
+      math: { ...(saved?.records?.math || {}) },
+      memory: { ...(saved?.records?.memory || {}) },
+      rps: { ...(saved?.records?.rps || {}) },
     },
   };
 }
@@ -281,6 +306,62 @@ export function markGameCompleted(gameKey, levelKey, result) {
     }
     prev.plays += 1;
     state.records.color[lvl] = prev;
+  } else if (gameKey === 'math') {
+    const prev = state.records.math[lvl] || {
+      bestCorrect: null,
+      bestTotal: 15,
+      bestAccuracy: null,
+      bestMs: null,
+      plays: 0,
+    };
+    const total = Math.max(1, Math.floor(result.total || 15));
+    const correct = Math.max(0, Math.min(total, Math.floor(result.correct ?? 0)));
+    const accuracy = Math.max(0, Math.min(100, Math.round(result.accuracy ?? (correct / total) * 100)));
+    const ms = Math.max(10, Math.round(result.ms || 0));
+    if (
+      prev.bestCorrect === null ||
+      correct > prev.bestCorrect ||
+      (correct === prev.bestCorrect && (prev.bestMs === null || ms < prev.bestMs))
+    ) {
+      prev.bestCorrect = correct;
+      prev.bestTotal = total;
+      prev.bestAccuracy = accuracy;
+      prev.bestMs = ms;
+      isNewBest = true;
+    }
+    prev.plays += 1;
+    state.records.math[lvl] = prev;
+  } else if (gameKey === 'memory') {
+    const prev = state.records.memory[lvl] || { bestStage: null, plays: 0 };
+    const stage = Math.max(0, Math.floor(result.stage || 0));
+    if (prev.bestStage === null || stage > prev.bestStage) {
+      prev.bestStage = stage;
+      isNewBest = true;
+    }
+    prev.plays += 1;
+    state.records.memory[lvl] = prev;
+  } else if (gameKey === 'rps') {
+    const prev = state.records.rps[lvl] || {
+      bestCorrect: null,
+      bestTotal: 20,
+      bestMs: null,
+      plays: 0,
+    };
+    const total = Math.max(1, Math.floor(result.total || 20));
+    const correct = Math.max(0, Math.min(total, Math.floor(result.correct ?? 0)));
+    const ms = Math.max(10, Math.round(result.ms || 0));
+    if (
+      prev.bestCorrect === null ||
+      correct > prev.bestCorrect ||
+      (correct === prev.bestCorrect && (prev.bestMs === null || ms < prev.bestMs))
+    ) {
+      prev.bestCorrect = correct;
+      prev.bestTotal = total;
+      prev.bestMs = ms;
+      isNewBest = true;
+    }
+    prev.plays += 1;
+    state.records.rps[lvl] = prev;
   }
 
   saveState(state);

@@ -63,7 +63,7 @@ function buildOgHtml() {
     background: #FFFFFF;
     border: 6px solid #1B6B4A;
     border-radius: 36px;
-    padding: 36px 52px;
+    padding: 34px 46px 32px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -91,69 +91,76 @@ function buildOgHtml() {
     background: #DCFCE7;
     opacity: 0.7;
   }
-  .top-badge-row {
+  .header-row {
     display: flex;
     align-items: center;
-    gap: 18px;
+    justify-content: space-between;
+    gap: 20px;
     position: relative;
     z-index: 2;
   }
+  .brand-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
   .sun-badge {
-    width: 78px;
-    height: 78px;
-    border-radius: 22px;
+    width: 72px;
+    height: 72px;
+    border-radius: 20px;
     background: linear-gradient(135deg, #1B6B4A, #114C34);
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 8px 18px rgba(27, 107, 74, 0.28);
+    flex-shrink: 0;
   }
   .pill {
     display: inline-flex;
     align-items: center;
-    padding: 12px 26px;
+    padding: 10px 24px;
     border-radius: 999px;
     background: #FEF3C7;
     border: 3px solid #F59E0B;
     color: #78350F;
-    font-size: 28px;
-    font-weight: 800;
+    font-size: 25px;
+    font-weight: 900;
     letter-spacing: -0.01em;
+    white-space: nowrap;
   }
   .title-block {
     position: relative;
     z-index: 2;
-    margin-top: 8px;
   }
   .main-title {
-    font-size: 74px;
+    font-size: 56px;
     font-weight: 900;
     letter-spacing: -0.03em;
     color: #1A1A1A;
-    line-height: 1.1;
-    margin-bottom: 10px;
+    line-height: 1.08;
+    margin-bottom: 4px;
   }
   .main-title span {
     color: #1B6B4A;
   }
   .subtitle {
-    font-size: 28px;
+    font-size: 23px;
     font-weight: 700;
     color: #3F3A34;
-    line-height: 1.35;
+    line-height: 1.3;
     letter-spacing: -0.02em;
   }
   .cards-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 14px 18px;
+    gap: 16px 18px;
     position: relative;
     z-index: 2;
-    margin-top: 8px;
+    margin-top: 14px;
   }
   .mini-card {
     border-radius: 18px;
-    padding: 13px 16px;
+    padding: 16px 16px;
     border: 3px solid;
     display: flex;
     align-items: center;
@@ -166,14 +173,17 @@ function buildOgHtml() {
   .mini-choseong { border-color: #6D28D9; background: #F5F3FF; }
   .mini-numrush { border-color: #C2410C; background: #FFF7ED; }
   .mini-color { border-color: #0F766E; background: #F0FDFA; }
+  .mini-math { border-color: #0369A1; background: #F0F9FF; }
+  .mini-memory { border-color: #B45309; background: #FFFBEB; }
+  .mini-rps { border-color: #15803D; background: #F0FDF4; }
   .mini-icon {
-    width: 50px;
-    height: 50px;
-    border-radius: 14px;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 19px;
     font-weight: 900;
     color: #FFFFFF;
     flex-shrink: 0;
@@ -184,14 +194,17 @@ function buildOgHtml() {
   .mini-choseong .mini-icon { background: #6D28D9; }
   .mini-numrush .mini-icon { background: #C2410C; }
   .mini-color .mini-icon { background: #0F766E; }
+  .mini-math .mini-icon { background: #0369A1; }
+  .mini-memory .mini-icon { background: #B45309; }
+  .mini-rps .mini-icon { background: #15803D; }
   .mini-label {
-    font-size: 23px;
+    font-size: 21px;
     font-weight: 900;
     color: #1A1A1A;
     line-height: 1.2;
   }
   .mini-sub {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 700;
     color: #4B453D;
     margin-top: 2px;
@@ -202,29 +215,30 @@ function buildOgHtml() {
   <div class="frame">
     <div class="decor-circle-1"></div>
     <div class="decor-circle-2"></div>
-    <div class="top-badge-row">
-      <div class="sun-badge">
-        <svg viewBox="0 0 64 64" width="54" height="54">
-          <g stroke="#FDE68A" stroke-width="4" stroke-linecap="round">
-            <line x1="32" y1="4" x2="32" y2="11" />
-            <line x1="32" y1="53" x2="32" y2="60" />
-            <line x1="4" y1="32" x2="11" y2="32" />
-            <line x1="53" y1="32" x2="60" y2="32" />
-            <line x1="12" y1="12" x2="17" y2="17" />
-            <line x1="47" y1="47" x2="52" y2="52" />
-            <line x1="52" y1="12" x2="47" y2="17" />
-            <line x1="17" y1="47" x2="12" y2="52" />
-          </g>
-          <circle cx="32" cy="32" r="16" fill="#FBBF24" stroke="#FFFDF7" stroke-width="3" />
-          <path d="M32 20 L34.8 29.2 L44 32 L34.8 34.8 L32 44 L29.2 34.8 L20 32 L29.2 29.2 Z" fill="#FFFDF7" />
-        </svg>
+    <div class="header-row">
+      <div class="brand-left">
+        <div class="sun-badge">
+          <svg viewBox="0 0 64 64" width="50" height="50">
+            <g stroke="#FDE68A" stroke-width="4" stroke-linecap="round">
+              <line x1="32" y1="4" x2="32" y2="11" />
+              <line x1="32" y1="53" x2="32" y2="60" />
+              <line x1="4" y1="32" x2="11" y2="32" />
+              <line x1="53" y1="32" x2="60" y2="32" />
+              <line x1="12" y1="12" x2="17" y2="17" />
+              <line x1="47" y1="47" x2="52" y2="52" />
+              <line x1="52" y1="12" x2="47" y2="17" />
+              <line x1="17" y1="47" x2="12" y2="52" />
+            </g>
+            <circle cx="32" cy="32" r="16" fill="#FBBF24" stroke="#FFFDF7" stroke-width="3" />
+            <path d="M32 20 L34.8 29.2 L44 32 L34.8 34.8 L32 44 L29.2 34.8 L20 32 L29.2 29.2 Z" fill="#FFFDF7" />
+          </svg>
+        </div>
+        <div class="title-block">
+          <h1 class="main-title"><span>반짝</span> 두뇌 놀이터</h1>
+          <p class="subtitle">로그인 없이 1초 시작 · 매일 새로 즐기는 큰글씨 두뇌 놀이</p>
+        </div>
       </div>
-      <div class="pill">무료 인기 두뇌 놀이 6종</div>
-    </div>
-
-    <div class="title-block">
-      <h1 class="main-title"><span>반짝</span> 두뇌 놀이터</h1>
-      <p class="subtitle">로그인 없이 1초 시작 · 매일 새로 추천받는 즐거운 하루 한 판</p>
+      <div class="pill">무료 인기 두뇌 놀이 9종</div>
     </div>
 
     <div class="cards-row">
@@ -268,6 +282,27 @@ function buildOgHtml() {
         <div>
           <div class="mini-label">다른 색깔 찾기</div>
           <div class="mini-sub">45초 시각 집중력</div>
+        </div>
+      </div>
+      <div class="mini-card mini-math">
+        <div class="mini-icon">+×</div>
+        <div>
+          <div class="mini-label">스피드 암산</div>
+          <div class="mini-sub">15문항 빠른 계산</div>
+        </div>
+      </div>
+      <div class="mini-card mini-memory">
+        <div class="mini-icon">●▲</div>
+        <div>
+          <div class="mini-label">깜빡 기억력</div>
+          <div class="mini-sub">도형·음계 순서 기억</div>
+        </div>
+      </div>
+      <div class="mini-card mini-rps">
+        <div class="mini-icon">승패</div>
+        <div>
+          <div class="mini-label">청개구리 가위바위보</div>
+          <div class="mini-sub">20문항 반전 순발력</div>
         </div>
       </div>
     </div>
