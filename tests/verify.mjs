@@ -227,6 +227,8 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
   assert.equal(pkg.name, 'simple-brain-games');
   assert.equal(pkg.homepage, 'https://jinypia.github.io/simple-brain-games/');
 
+  const adsenseSrc =
+    'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9378823482882988';
   const indexHtml = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
   for (const requiredMeta of [
     'rel="canonical"',
@@ -245,10 +247,18 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
     './manifest.webmanifest',
     './css/styles.css',
     './js/app.js',
+    adsenseSrc,
     '로그인·서버 저장 없이 내 기기에만 안전하게 기록됩니다',
   ]) {
     assert.ok(indexHtml.includes(requiredMeta), `index.html 필수 메타/문구 누락: ${requiredMeta}`);
   }
+
+  const headMatch = indexHtml.match(/<head>([\s\S]*?)<\/head>/i);
+  assert.ok(headMatch, 'index.html <head> 영역을 찾을 수 없습니다');
+  assert.ok(
+    headMatch[1].includes(adsenseSrc) && headMatch[1].includes('crossorigin="anonymous"'),
+    'index.html <head> 영역에 Google AdSense 스크립트(ca-pub-9378823482882988)가 올바르게 포함되어야 합니다'
+  );
 
   const sitemapXml = fs.readFileSync(path.join(projectRoot, 'sitemap.xml'), 'utf8');
   assert.ok(
@@ -263,7 +273,11 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
 
   const swSrc = fs.readFileSync(path.join(projectRoot, 'sw.js'), 'utf8');
   assert.ok(swSrc.includes('CACHE_NAME'), 'sw.js 캐시 버전 키 누락');
-  assert.ok(swSrc.includes('simple-brain-games-v2'), 'sw.js 캐시 버전명 확인');
+  assert.ok(swSrc.includes('simple-brain-games-v3'), 'sw.js 캐시 버전명 확인');
+  assert.ok(
+    swSrc.includes('url.origin !== self.location.origin'),
+    'sw.js 외부 도메인(cross-origin) 네트워크 통과 가드 누락'
+  );
   const precacheMatches = [...swSrc.matchAll(/'(\.\/[^']+)'/g)].map((m) => m[1]);
   assert.ok(precacheMatches.length >= 15, 'sw.js 프리캐시 목록 부족');
   for (const entry of precacheMatches) {
@@ -309,6 +323,11 @@ console.log('\n=== 5. 프로덕션 OG·PWA·배포 설정 무결성 검증 ===')
         `dist/에 개발 파일이 포함되면 안 됩니다: ${mustExclude}`
       );
     }
+    const distIndexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    assert.ok(
+      distIndexHtml.includes(adsenseSrc) && distIndexHtml.includes('crossorigin="anonymous"'),
+      'dist/index.html에 Google AdSense 스크립트(ca-pub-9378823482882988)가 포함되어야 합니다'
+    );
   }
 
   pass('OG 이미지(1200×630)·PWA 아이콘·manifest·SW 프리캐시·배포 설정 무결성 통과');
